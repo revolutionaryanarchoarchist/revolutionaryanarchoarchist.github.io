@@ -454,10 +454,13 @@
   background-color: #191714;
 }
 
-.latex-figure svg {
+.latex-figure svg,
+.latex-figure img,
+.latex-figure video {
   max-width: 100%;
   height: auto;
   margin: 0 auto;
+  display: block;
 }
 
 .latex-figure figcaption {

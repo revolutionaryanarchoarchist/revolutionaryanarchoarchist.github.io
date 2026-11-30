@@ -30,6 +30,13 @@ export interface CompiledPost {
   rawSource: string;
 }
 
+export interface MediaPreviewEntry {
+  url: string;
+  mimeType: string;
+}
+
+export type MediaPreviewMap = Record<string, MediaPreviewEntry>;
+
 const KATEX_MACROS: Record<string, string> = {
   '\\R': '\\mathbb{R}',
   '\\C': '\\mathbb{C}',
@@ -154,7 +161,23 @@ function slugifyHeading(text: string): string {
     .replace(/\s+/g, '-') || 'section';
 }
 
-export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): CompiledPost {
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function normalizeMediaKey(href: string): string {
+  return href.trim().replace(/^\.\//, '');
+}
+
+export function compileLatexMarkdown(
+  raw: string,
+  fallbackSlug = 'draft',
+  mediaPreviews?: MediaPreviewMap
+): CompiledPost {
   const { meta, body } = parseFrontmatter(raw, fallbackSlug);
 
   // 1. Protect fenced code blocks and inline code so math extraction never touches code examples
@@ -356,12 +379,37 @@ export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): Compi
     return `<div class="table-wrap"><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>\n`;
   };
 
+  renderer.image = ({ href, title, text }) => {
+    const cleanHref = (href || '').trim();
+    if (!cleanHref) return '';
+    const mediaKey = normalizeMediaKey(cleanHref);
+    const preview = mediaPreviews?.[mediaKey];
+    const cleanPath = cleanHref.split(/[?#]/)[0].toLowerCase();
+    const isVideo =
+      Boolean(preview?.mimeType.startsWith('video/')) ||
+      /\.(mp4|webm|mov|ogg)$/.test(cleanPath);
+
+    const altText = (text || '').trim();
+    const captionText = (title || altText).trim();
+    const safeHref = escapeHtmlAttr(cleanHref);
+    const safeAlt = escapeHtmlAttr(altText || 'Figure');
+    const safeCaption = captionText ? `<figcaption>${escapeHtmlAttr(captionText)}</figcaption>` : '';
+
+    if (isVideo) {
+      return `<figure class="latex-figure"><video src="${safeHref}" controls loop muted playsinline preload="metadata"></video>${safeCaption}</figure>\n`;
+    }
+
+    return `<figure class="latex-figure"><img src="${safeHref}" alt="${safeAlt}" loading="lazy" />${safeCaption}</figure>\n`;
+  };
+
   let html = marked.parse(working, {
     renderer,
     gfm: true,
     breaks: false,
     async: false,
   }) as string;
+
+  html = html.replace(/<p>\s*(<figure class="latex-figure">[\s\S]*?<\/figure>)\s*<\/p>/g, '$1');
 
   // 7. Restore theorem/proof environment slots
   html = html.replace(/(?:<p>)?@@ENV_SLOT_(\d+)@@(?:<\/p>)?/g, (_, idxStr: string) => envSlots[Number(idxStr)]);
@@ -398,11 +446,11 @@ export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): Compi
     return `<a href="#${entry.eqId}" class="eq-ref">${text}</a>`;
   });
 
-  // 9b. Sanitize Markdown HTML before hydrating KaTeX slots
+  // 9b. Sanitize Markdown HTML before hydrating KaTeX slots and local blob previews
   if (typeof window !== 'undefined') {
     html = DOMPurify.sanitize(html, {
       USE_PROFILES: { html: true, svg: true },
-      ADD_TAGS: ['figure', 'figcaption', 'marker', 'defs'],
+      ADD_TAGS: ['figure', 'figcaption', 'marker', 'defs', 'video', 'source'],
       ADD_ATTR: [
         'data-math-block',
         'data-math-inline',
@@ -416,9 +464,30 @@ export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): Compi
         'role',
         'aria-label',
         'aria-hidden',
+        'controls',
+        'loop',
+        'muted',
+        'playsinline',
+        'autoplay',
+        'preload',
+        'poster',
+        'loading',
       ],
       FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'foreignObject'],
     });
+  }
+
+  // 9c. Resolve attached local media previews (./media/<file> -> trusted blob: URL in Composer)
+  if (mediaPreviews) {
+    html = html.replace(
+      /(<(?:img|video)\b[^>]*\bsrc=")([^"]+)(")/g,
+      (full, prefix: string, srcVal: string, suffix: string) => {
+        const key = normalizeMediaKey(srcVal);
+        const preview = mediaPreviews[key];
+        if (!preview || !preview.url.startsWith('blob:')) return full;
+        return `${prefix}${escapeHtmlAttr(preview.url)}${suffix}`;
+      }
+    );
   }
 
   // 10. Hydrate math slots (including inside TOC labels if any heading had inline math!)

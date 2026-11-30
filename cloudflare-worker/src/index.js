@@ -1,4 +1,7 @@
 const MAX_MARKDOWN_BYTES = 200_000;
+const MAX_MEDIA_FILES = 8;
+const MAX_MEDIA_FILE_BYTES = 8 * 1024 * 1024; // 8 MB per asset
+const SAFE_MEDIA_FILENAME = /^[a-z0-9][a-z0-9-]{0,79}\.(gif|png|jpe?g|webp|mp4|webm)$/;
 
 function getAllowedOrigins(env) {
   return (env.ALLOWED_ORIGIN || '')
@@ -128,6 +131,38 @@ export default {
       return jsonResponse({ error: 'Frontmatter must include a title' }, 400, cors);
     }
 
+    const mediaItems = Array.isArray(payload.media) ? payload.media : [];
+    if (mediaItems.length > MAX_MEDIA_FILES) {
+      return jsonResponse(
+        { error: `At most ${MAX_MEDIA_FILES} media files per submission` },
+        400,
+        cors
+      );
+    }
+
+    const validatedMedia = [];
+    for (const item of mediaItems) {
+      if (!item || typeof item.filename !== 'string' || typeof item.contentBase64 !== 'string') {
+        return jsonResponse({ error: 'Invalid media attachment format' }, 400, cors);
+      }
+      const fname = item.filename.trim().toLowerCase();
+      if (!SAFE_MEDIA_FILENAME.test(fname)) {
+        return jsonResponse({ error: `Unsupported media filename: ${fname}` }, 400, cors);
+      }
+      if (!/^[A-Za-z0-9+/=]+$/.test(item.contentBase64)) {
+        return jsonResponse({ error: `Invalid base64 encoding for ${fname}` }, 400, cors);
+      }
+      const approxBytes = Math.floor((item.contentBase64.length * 3) / 4);
+      if (approxBytes === 0 || approxBytes > MAX_MEDIA_FILE_BYTES) {
+        return jsonResponse(
+          { error: `Media file ${fname} exceeds 8 MB limit` },
+          400,
+          cors
+        );
+      }
+      validatedMedia.push({ filename: fname, contentBase64: item.contentBase64 });
+    }
+
     const title = cleanSingleLine(rawTitle, 120);
     const rawSlug = typeof payload.slug === 'string' && payload.slug ? payload.slug : title;
     const safeSlug = sanitizeSlug(rawSlug);
@@ -137,13 +172,41 @@ export default {
     const owner = encodeURIComponent(env.GITHUB_OWNER.trim());
     const repo = encodeURIComponent(env.GITHUB_REPO.trim());
     const targetBranch = (env.GITHUB_BRANCH || 'main').trim();
-    const filePath = `src/posts/${stamp}-${safeSlug}-${uniqueSuffix}.md`;
+    const headers = githubHeaders(env.GITHUB_TOKEN);
 
+    // 1. Upload any attached GIFs/images/videos to public/media/ first
+    const uploadedMediaPaths = [];
+    for (const media of validatedMedia) {
+      const mediaPath = `public/media/${media.filename}`;
+      const putMediaRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${mediaPath}`,
+        {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            message: `Add media asset: ${media.filename}`,
+            content: media.contentBase64,
+            branch: targetBranch,
+          }),
+        }
+      );
+      if (!putMediaRes.ok) {
+        return jsonResponse(
+          { error: `Failed to upload media "${media.filename}" to GitHub` },
+          502,
+          cors
+        );
+      }
+      uploadedMediaPaths.push(mediaPath);
+    }
+
+    // 2. Commit the Markdown article to src/posts/
+    const filePath = `src/posts/${stamp}-${safeSlug}-${uniqueSuffix}.md`;
     const putFileRes = await fetch(
       `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`,
       {
         method: 'PUT',
-        headers: githubHeaders(env.GITHUB_TOKEN),
+        headers,
         body: JSON.stringify({
           message: `Publish article: ${title}`,
           content: utf8ToBase64(`${markdown}\n`),
@@ -162,12 +225,27 @@ export default {
 
     const putData = await putFileRes.json();
 
+    // 3. Dispatch deploy.yml directly
+    const dispatchRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/actions/workflows/deploy.yml/dispatches`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          ref: targetBranch,
+        }),
+      }
+    );
+
     return jsonResponse(
       {
         ok: true,
         filePath,
+        mediaPaths: uploadedMediaPaths,
         branch: targetBranch,
         commitSha: putData?.commit?.sha,
+        workflowDispatched: dispatchRes.ok,
+        dispatchStatus: dispatchRes.status,
       },
       201,
       cors

@@ -41,7 +41,7 @@ export function AboutView() {
         </p>
         <ol className="ml-6 list-decimal space-y-3 text-base">
           <li>
-            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong>.
+            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong> and <strong>Actions: Read and write</strong>.
           </li>
           <li>
             <strong>Deploy the Worker:</strong> Create a Worker in Cloudflare Dashboard (or deploy from <code className="font-latex-mono text-xs">cloudflare-worker/</code>), paste <code className="font-latex-mono text-xs">cloudflare-worker/src/index.js</code>, add Text variables <code className="font-latex-mono text-xs">GITHUB_OWNER</code>, <code className="font-latex-mono text-xs">GITHUB_REPO</code>, <code className="font-latex-mono text-xs">GITHUB_BRANCH</code>, and <code className="font-latex-mono text-xs">ALLOWED_ORIGIN</code>, and add <code className="font-latex-mono text-xs">GITHUB_TOKEN</code> as an encrypted Secret.
@@ -75,7 +75,7 @@ export function AboutView() {
             <strong>Theorem blocks:</strong> Fenced environments <code className="font-latex-mono text-xs">:::theorem Title</code>, <code className="font-latex-mono text-xs">:::lemma</code>, <code className="font-latex-mono text-xs">:::proposition</code>, <code className="font-latex-mono text-xs">:::definition</code>, <code className="font-latex-mono text-xs">:::remark</code>, and <code className="font-latex-mono text-xs">:::proof</code> (rendered with a right-aligned QED marker ∎).
           </li>
           <li>
-            <strong>Footnotes &amp; Figures:</strong> Standard <code className="font-latex-mono text-xs">[^1]</code> footnotes and responsive <code className="font-latex-mono text-xs">&lt;figure class="latex-figure"&gt;</code> SVG diagrams.
+            <strong>Animations, GIFs &amp; Figures:</strong> Paste or drop GIFs, images, or MP4/WebM videos directly into the Compose editor (<code className="font-latex-mono text-xs">![Caption](./media/clip.gif)</code>), or embed <code className="font-latex-mono text-xs">&lt;figure class="latex-figure"&gt;</code> SVG diagrams and <code className="font-latex-mono text-xs">[^1]</code> footnotes.
           </li>
         </ul>
 

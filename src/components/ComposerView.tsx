@@ -4,11 +4,13 @@ import {
   CloudUpload,
   Copy,
   Download,
+  Film,
   RotateCcw,
   Settings2,
+  X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { compileLatexMarkdown } from '../lib/latexMarkdown';
+import { ClipboardEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { compileLatexMarkdown, MediaPreviewMap } from '../lib/latexMarkdown';
 import { formatAcademicDate } from '../lib/posts';
 import { siteConfig } from '../siteConfig';
 import { MathContent } from './MathContent';
@@ -60,6 +62,51 @@ Multiplying by the prefactor $n^{n+1} e^{-n}$ from \\eqref{eq:shifted} completes
 `;
 
 const CUSTOM_WORKER_KEY = 'principia-custom-worker-url';
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+const MIME_TO_EXT: Record<string, string> = {
+  'image/gif': 'gif',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+};
+
+interface AttachedMedia {
+  filename: string;
+  contentBase64: string;
+  mimeType: string;
+  previewUrl: string;
+  byteSize: number;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function buildSafeMediaFilename(file: File): string | null {
+  const extFromName = file.name.split('.').pop()?.toLowerCase() || '';
+  const validExts = new Set(['gif', 'png', 'jpg', 'jpeg', 'webp', 'mp4', 'webm']);
+  const ext = MIME_TO_EXT[file.type] || (validExts.has(extFromName) ? extFromName : '');
+  if (!ext) return null;
+
+  const rawBase = file.name.replace(/\.[^.]+$/, '') || 'animation';
+  const safeBase =
+    rawBase
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 42) || 'media';
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `${stamp}-${safeBase}-${suffix}.${ext}`;
+}
 
 function updateFrontmatterField(rawSource: string, key: string, value: string): string {
   const normalized = rawSource.replace(/\r\n/g, '\n');
@@ -113,6 +160,8 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [copied, setCopied] = useState<boolean>(false);
   const [creatingTopic, setCreatingTopic] = useState<boolean>(false);
+  const [attachedMedia, setAttachedMedia] = useState<AttachedMedia[]>([]);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const [customWorkerUrl, setCustomWorkerUrl] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -125,8 +174,33 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   }>({ status: 'idle' });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachedMediaRef = useRef<AttachedMedia[]>(attachedMedia);
+  attachedMediaRef.current = attachedMedia;
 
-  const compiled = useMemo(() => compileLatexMarkdown(source, 'custom-draft'), [source]);
+  useEffect(() => {
+    return () => {
+      for (const item of attachedMediaRef.current) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    };
+  }, []);
+
+  const mediaPreviewMap = useMemo<MediaPreviewMap>(() => {
+    const map: MediaPreviewMap = {};
+    for (const item of attachedMedia) {
+      map[`media/${item.filename}`] = {
+        url: item.previewUrl,
+        mimeType: item.mimeType,
+      };
+    }
+    return map;
+  }, [attachedMedia]);
+
+  const compiled = useMemo(
+    () => compileLatexMarkdown(source, 'custom-draft', mediaPreviewMap),
+    [source, mediaPreviewMap]
+  );
   const currentTopic = compiled.meta.topic || '';
 
   const effectiveWorkerUrl = (siteConfig.publishWorkerUrl || customWorkerUrl).replace(/\/+$/, '');
@@ -160,12 +234,102 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
     }
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    const next = `${source.slice(0, start)}${snippet}${source.slice(end)}`;
-    setSource(next);
+    setSource((prev) => `${prev.slice(0, start)}${snippet}${prev.slice(end)}`);
     window.requestAnimationFrame(() => {
       textarea.focus();
       const cursor = start + snippet.length;
       textarea.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const processMediaFiles = async (files: File[]) => {
+    const snippets: string[] = [];
+    const added: AttachedMedia[] = [];
+
+    for (const file of files) {
+      const filename = buildSafeMediaFilename(file);
+      if (!filename) {
+        setPublishState({
+          status: 'error',
+          message: `Unsupported file "${file.name}". Use GIF, PNG, JPG, WebP, MP4, or WebM.`,
+        });
+        continue;
+      }
+      if (file.size === 0 || file.size > MAX_MEDIA_BYTES) {
+        setPublishState({
+          status: 'error',
+          message: `"${file.name}" exceeds the 8 MB upload limit.`,
+        });
+        continue;
+      }
+
+      const buffer = await file.arrayBuffer();
+      const contentBase64 = arrayBufferToBase64(buffer);
+      const previewUrl = URL.createObjectURL(file);
+      const label = file.type.startsWith('video/') ? 'Video animation' : 'Animation';
+
+      added.push({
+        filename,
+        contentBase64,
+        mimeType: file.type || 'application/octet-stream',
+        previewUrl,
+        byteSize: file.size,
+      });
+      snippets.push(`\n![${label}](./media/${filename})\n`);
+    }
+
+    if (added.length > 0) {
+      setAttachedMedia((prev) => [...prev, ...added]);
+      insertSnippet(snippets.join(''));
+      setPublishState({ status: 'idle' });
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const clipboardFiles: File[] = [];
+    if (e.clipboardData.files && e.clipboardData.files.length > 0) {
+      clipboardFiles.push(...Array.from(e.clipboardData.files));
+    } else if (e.clipboardData.items) {
+      for (const item of Array.from(e.clipboardData.items)) {
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) clipboardFiles.push(file);
+        }
+      }
+    }
+
+    if (clipboardFiles.length > 0) {
+      e.preventDefault();
+      void processMediaFiles(clipboardFiles);
+      return;
+    }
+
+    // If the user pastes a direct GIF/video/image URL, format it as a figure automatically
+    const pastedText = e.clipboardData.getData('text/plain').trim();
+    if (/^https?:\/\/\S+\.(gif|mp4|webm|png|jpe?g|webp)(\?\S*)?$/i.test(pastedText)) {
+      const textarea = textareaRef.current;
+      const before = textarea ? source.slice(Math.max(0, textarea.selectionStart - 2), textarea.selectionStart) : '';
+      if (!before.endsWith('](') && !before.endsWith('src="')) {
+        e.preventDefault();
+        const isVid = /\.(mp4|webm)(\?\S*)?$/i.test(pastedText);
+        insertSnippet(`![${isVid ? 'Video animation' : 'Animation'}](${pastedText})`);
+      }
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      void processMediaFiles(Array.from(e.dataTransfer.files));
+    }
+  };
+
+  const removeMedia = (filename: string) => {
+    setAttachedMedia((prev) => {
+      const target = prev.find((m) => m.filename === filename);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((m) => m.filename !== filename);
     });
   };
 
@@ -219,7 +383,21 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
       return;
     }
 
-    setPublishState({ status: 'submitting', message: 'Publishing article to GitHub...' });
+    const referencedMedia = attachedMedia
+      .filter((m) => source.includes(m.filename))
+      .map((m) => ({
+        filename: m.filename,
+        contentBase64: m.contentBase64,
+      }));
+
+    setPublishState({
+      status: 'submitting',
+      message:
+        referencedMedia.length > 0
+          ? `Uploading ${referencedMedia.length} media file(s) and publishing article...`
+          : 'Publishing article to GitHub...',
+    });
+
     try {
       const res = await fetch(`${effectiveWorkerUrl}/api/publish`, {
         method: 'POST',
@@ -227,12 +405,15 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
         body: JSON.stringify({
           slug: getSlug(),
           markdown: source,
+          media: referencedMedia,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         filePath?: string;
         branch?: string;
+        workflowDispatched?: boolean;
+        dispatchStatus?: number;
         error?: string;
       };
 
@@ -242,7 +423,9 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
 
       setPublishState({
         status: 'success',
-        message: `Published to ${data.branch || 'main'} (${data.filePath}). GitHub Pages is rebuilding and will go live in about a minute.`,
+        message: data.workflowDispatched
+          ? `Published to ${data.branch || 'main'} (${data.filePath}) and triggered deploy.yml. Your site will update in about a minute.`
+          : `Committed to ${data.branch || 'main'} (${data.filePath}), but deploy.yml dispatch returned ${data.dispatchStatus || 'error'}. Ensure GITHUB_TOKEN has Actions: Read and write permission.`,
       });
     } catch (err) {
       setPublishState({
@@ -294,7 +477,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             Compose Article
           </h1>
           <p className="mt-1 text-sm text-[#57534E] dark:text-[#A8A29E]">
-            Write with full LaTeX equations, choose or create a topic, save locally, or publish straight to your GitHub Pages site.
+            Write with LaTeX equations, paste or drop GIFs and MP4/WebM animations directly into the editor, and publish straight to GitHub Pages.
           </p>
         </div>
 
@@ -521,11 +704,21 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
         {/* Left: Source Editor */}
         <section
           aria-label="Markdown and LaTeX editor"
-          className={`${mobileTab === 'edit' ? 'flex' : 'hidden'} flex-col rounded-md border border-[#D6CEBE] bg-[#F7F4EE] lg:flex dark:border-[#2E2A24] dark:bg-[#181613]`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className={`${mobileTab === 'edit' ? 'flex' : 'hidden'} flex-col rounded-md border transition-colors lg:flex ${
+            isDragging
+              ? 'border-[#1E3A8A] bg-[#EFF6FF]/60 dark:border-[#93C5FD] dark:bg-[#1E293B]/40'
+              : 'border-[#D6CEBE] bg-[#F7F4EE] dark:border-[#2E2A24] dark:bg-[#181613]'
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DCCF] px-3 py-2 dark:border-[#2E2A24]">
             <span className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
-              Insert snippet:
+              Insert:
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {snippets.map((item) => (
@@ -538,6 +731,29 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
                   + {item.label}
                 </button>
               ))}
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded border border-[#1E3A8A]/40 bg-[#FBF9F5] px-2 py-1 text-xs font-medium text-[#1E3A8A] transition-colors hover:bg-[#EFF6FF] dark:border-[#93C5FD]/40 dark:bg-[#22201C] dark:text-[#93C5FD] dark:hover:bg-[#1E293B]"
+              >
+                <Film className="h-3 w-3" aria-hidden="true" />
+                <span>+ GIF / Video</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/gif,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    void processMediaFiles(Array.from(e.target.files));
+                    e.target.value = '';
+                  }
+                }}
+              />
             </div>
           </div>
 
@@ -545,10 +761,44 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             ref={textareaRef}
             value={source}
             onChange={(e) => setSource(e.target.value)}
+            onPaste={handlePaste}
             spellCheck={false}
             aria-label="Markdown and LaTeX source code"
-            className="min-h-[540px] w-full flex-1 resize-y bg-transparent p-4 font-latex-mono text-xs leading-relaxed text-[#1C1917] focus:outline-none dark:text-[#E7E3DC]"
+            className="min-h-[520px] w-full flex-1 resize-y bg-transparent p-4 font-latex-mono text-xs leading-relaxed text-[#1C1917] focus:outline-none dark:text-[#E7E3DC]"
           />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2DCCF] px-3 py-2 text-xs text-[#57534E] dark:border-[#2E2A24] dark:text-[#A8A29E]">
+            <span>Paste or drop a GIF, PNG/JPG, or MP4/WebM file (max 8 MB) directly into the text above.</span>
+            {attachedMedia.length > 0 && (
+              <span className="font-medium tabular-nums">
+                {attachedMedia.length} attached
+              </span>
+            )}
+          </div>
+
+          {attachedMedia.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-t border-[#E2DCCF] px-3 py-2.5 dark:border-[#2E2A24]">
+              {attachedMedia.map((media) => (
+                <div
+                  key={media.filename}
+                  className="inline-flex items-center gap-2 rounded border border-[#D6CEBE] bg-[#FBF9F5] px-2.5 py-1 text-xs text-[#292524] dark:border-[#36322C] dark:bg-[#22201C] dark:text-[#EAE6DF]"
+                >
+                  <span className="font-latex-mono max-w-[180px] truncate">{media.filename}</span>
+                  <span className="text-[#78716C] tabular-nums">
+                    {Math.max(1, Math.round(media.byteSize / 1024))} KB
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeMedia(media.filename)}
+                    aria-label={`Remove ${media.filename}`}
+                    className="text-[#78716C] hover:text-[#9A3412] dark:hover:text-[#FCA5A5]"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Right: Live Typeset Preview */}
