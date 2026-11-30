@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import katex from 'katex';
 import { marked, Renderer } from 'marked';
 
@@ -397,6 +398,29 @@ export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): Compi
     return `<a href="#${entry.eqId}" class="eq-ref">${text}</a>`;
   });
 
+  // 9b. Sanitize Markdown HTML before hydrating KaTeX slots
+  if (typeof window !== 'undefined') {
+    html = DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true, svg: true },
+      ADD_TAGS: ['figure', 'figcaption', 'marker', 'defs'],
+      ADD_ATTR: [
+        'data-math-block',
+        'data-math-inline',
+        'marker-end',
+        'marker-mid',
+        'refX',
+        'refY',
+        'markerWidth',
+        'markerHeight',
+        'orient',
+        'role',
+        'aria-label',
+        'aria-hidden',
+      ],
+      FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'foreignObject'],
+    });
+  }
+
   // 10. Hydrate math slots (including inside TOC labels if any heading had inline math!)
   const hydrateMath = (input: string): string => {
     let out = input.replace(/(?:<p>)?<div data-math-block="(\d+)"><\/div>(?:<\/p>)?/g, (_, idxStr: string) => {
@@ -419,11 +443,21 @@ export function compileLatexMarkdown(raw: string, fallbackSlug = 'draft'): Compi
   html = hydrateMath(html);
 
   // Hydrate TOC heading HTML so headings containing $...$ display crisp KaTeX
-  const hydratedToc = toc.map((item) => ({
-    ...item,
-    text: item.text.trim(),
-    html: hydrateMath(item.html),
-  }));
+  const hydratedToc = toc.map((item) => {
+    const safeHeadingHtml =
+      typeof window !== 'undefined'
+        ? DOMPurify.sanitize(item.html, {
+            USE_PROFILES: { html: true },
+            ADD_ATTR: ['data-math-inline'],
+            FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed'],
+          })
+        : item.html;
+    return {
+      ...item,
+      text: item.text.trim(),
+      html: hydrateMath(safeHeadingHtml),
+    };
+  });
 
   // 11. Reading time estimate
   const wordCount = body

@@ -1,7 +1,7 @@
+import { useMemo } from 'react';
+import { compileLatexMarkdown } from '../lib/latexMarkdown';
 import { siteConfig } from '../siteConfig';
 import { MathContent } from './MathContent';
-import { compileLatexMarkdown } from '../lib/latexMarkdown';
-import { useMemo } from 'react';
 
 const MACROS_DEMO_MD = `
 The built-in KaTeX renderer preloads standard blackboard bold, operator, and differential macros so your Markdown stays as concise as native LaTeX:
@@ -34,24 +34,27 @@ export function AboutView() {
 
       <section className="mt-10 space-y-5 font-latex-serif text-[1.125rem] leading-relaxed text-[#1C1917] dark:text-[#E7E3DC]">
         <h2 className="border-b border-[#E7E2D8] pb-2 text-2xl font-semibold dark:border-[#2C2925]">
-          1. Publishing to GitHub Pages
+          1. Card-Free Cloudflare Worker + GitHub Pages Pipeline
         </h2>
         <p>
-          This repository is configured as a zero-backend static site using relative asset paths (<code className="font-latex-mono text-sm">base: './'</code>) and hash-based routing (<code className="font-latex-mono text-sm">#/post/slug</code>), ensuring that deep links and page refreshes never produce 404 errors on GitHub Pages—whether hosted at a user root or a project subpath.
+          Authors can publish directly from the browser using the included Cloudflare Worker (<code className="font-latex-mono text-sm">cloudflare-worker/</code>), which runs on Cloudflare's free tier without a credit card and opens Pull Requests directly in your GitHub repository:
         </p>
-        <ol className="ml-6 list-decimal space-y-2.5 text-base">
+        <ol className="ml-6 list-decimal space-y-3 text-base">
           <li>
-            <strong>Add a new article:</strong> Write a post in the{' '}
+            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong> and <strong>Pull requests: Read and write</strong>.
+          </li>
+          <li>
+            <strong>Deploy the Worker:</strong> Create a Worker in Cloudflare Dashboard (or deploy from <code className="font-latex-mono text-xs">cloudflare-worker/</code>), paste <code className="font-latex-mono text-xs">cloudflare-worker/src/index.js</code>, add Text variables <code className="font-latex-mono text-xs">GITHUB_OWNER</code>, <code className="font-latex-mono text-xs">GITHUB_REPO</code>, <code className="font-latex-mono text-xs">GITHUB_BRANCH</code>, and <code className="font-latex-mono text-xs">ALLOWED_ORIGIN</code>, and add <code className="font-latex-mono text-xs">GITHUB_TOKEN</code> as an encrypted Secret.
+          </li>
+          <li>
+            <strong>Set the Worker URL on GitHub:</strong> In your repo's <em>Settings → Secrets and variables → Actions → Variables</em>, add <code className="font-latex-mono text-xs">PUBLISH_WORKER_URL</code> set to your <code className="font-latex-mono text-xs">https://...workers.dev</code> URL, and set <em>Settings → Pages → Source</em> to <strong>GitHub Actions</strong>.
+          </li>
+          <li>
+            <strong>Publish &amp; review:</strong> When someone clicks <strong>Publish to Site</strong> in{' '}
             <a href="#/compose" className="text-[#1E3A8A] underline underline-offset-3 dark:text-[#93C5FD]">
-              Compose Workbench
-            </a>{' '}
-            (where any author can set their name, choose an existing topic or create a new one, and preview locally) or save a Markdown file directly into <code className="font-latex-mono text-xs">src/posts/my-paper.md</code>. Every <code className="font-latex-mono text-xs">.md</code> file in that folder is automatically discovered and compiled at build time.
-          </li>
-          <li>
-            <strong>Configure platform title:</strong> Update the publication title and masthead description in <code className="font-latex-mono text-xs">src/siteConfig.ts</code>.
-          </li>
-          <li>
-            <strong>Deploy automatically:</strong> Push to the <code className="font-latex-mono text-xs">main</code> branch on GitHub and enable <em>Settings → Pages → Source: GitHub Actions</em>. The included workflow (<code className="font-latex-mono text-xs">.github/workflows/deploy.yml</code>) runs <code className="font-latex-mono text-xs">npm run build</code> and publishes <code className="font-latex-mono text-xs">dist/</code>.
+              Compose
+            </a>
+            , the Worker commits the <code className="font-latex-mono text-xs">.md</code> file to a new branch and opens a Pull Request. Merging the PR deploys the updated site to GitHub Pages.
           </li>
         </ol>
 

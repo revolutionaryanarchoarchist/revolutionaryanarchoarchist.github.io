@@ -4,6 +4,7 @@ export interface SiteConfig {
   affiliation: string;
   year: string;
   colophonAbstract: string;
+  publishWorkerUrl: string;
 }
 
 export const siteConfig: SiteConfig = {
@@ -13,4 +14,5 @@ export const siteConfig: SiteConfig = {
   year: '2026',
   colophonAbstract:
     'An open publishing platform for mathematical notes, proofs, and technical exposition typeset with KaTeX. Anyone can compose articles in plain Markdown with full LaTeX equations and deploy them as a static site on GitHub Pages.',
+  publishWorkerUrl: (import.meta.env.VITE_PUBLISH_WORKER_URL || '').replace(/\/+$/, ''),
 };

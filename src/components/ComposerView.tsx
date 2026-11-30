@@ -1,7 +1,16 @@
-import { BookOpenCheck, Check, Copy, Download, RotateCcw } from 'lucide-react';
+import {
+  BookOpenCheck,
+  Check,
+  CloudUpload,
+  Copy,
+  Download,
+  RotateCcw,
+  Settings2,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { compileLatexMarkdown } from '../lib/latexMarkdown';
 import { formatAcademicDate } from '../lib/posts';
+import { siteConfig } from '../siteConfig';
 import { MathContent } from './MathContent';
 
 const DEFAULT_DRAFT = `---
@@ -50,6 +59,8 @@ Multiplying by the prefactor $n^{n+1} e^{-n}$ from \\eqref{eq:shifted} completes
 [^1]: Careful domination on $[-1, \\infty)$ justifies exchanging the limit $n \\to \\infty$ with the integral via Lebesgue's dominated convergence theorem.
 `;
 
+const CUSTOM_WORKER_KEY = 'principia-custom-worker-url';
+
 function updateFrontmatterField(rawSource: string, key: string, value: string): string {
   const normalized = rawSource.replace(/\r\n/g, '\n');
   const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -79,6 +90,19 @@ function updateFrontmatterField(rawSource: string, key: string, value: string): 
   return `---\n${lines.join('\n')}\n---\n${body}`;
 }
 
+function isValidWorkerOrigin(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    return (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'))
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface ComposerViewProps {
   existingTopics: string[];
   onPublishLocal: (slug: string, rawSource: string) => void;
@@ -89,10 +113,23 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [copied, setCopied] = useState<boolean>(false);
   const [creatingTopic, setCreatingTopic] = useState<boolean>(false);
+
+  const [customWorkerUrl, setCustomWorkerUrl] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return window.localStorage.getItem(CUSTOM_WORKER_KEY) || '';
+  });
+  const [showWorkerConfig, setShowWorkerConfig] = useState<boolean>(false);
+  const [publishState, setPublishState] = useState<{
+    status: 'idle' | 'submitting' | 'success' | 'error';
+    message?: string;
+  }>({ status: 'idle' });
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const compiled = useMemo(() => compileLatexMarkdown(source, 'custom-draft'), [source]);
   const currentTopic = compiled.meta.topic || '';
+
+  const effectiveWorkerUrl = (siteConfig.publishWorkerUrl || customWorkerUrl).replace(/\/+$/, '');
 
   const selectValue = creatingTopic
     ? '__new__'
@@ -163,6 +200,68 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
     onPublishLocal(getSlug(), source);
   };
 
+  const handleWorkerPublish = async () => {
+    if (!effectiveWorkerUrl) {
+      setShowWorkerConfig(true);
+      setPublishState({
+        status: 'error',
+        message: 'Enter your deployed Cloudflare Worker URL below to submit articles.',
+      });
+      return;
+    }
+
+    if (!isValidWorkerOrigin(effectiveWorkerUrl)) {
+      setShowWorkerConfig(true);
+      setPublishState({
+        status: 'error',
+        message: 'Worker URL must begin with https:// (or http://localhost for local dev).',
+      });
+      return;
+    }
+
+    setPublishState({ status: 'submitting', message: 'Submitting article to GitHub...' });
+    try {
+      const res = await fetch(`${effectiveWorkerUrl}/api/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: getSlug(),
+          markdown: source,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        filePath?: string;
+        pullRequestNumber?: number;
+        pullRequestUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Upload failed with status ${res.status}`);
+      }
+
+      setPublishState({
+        status: 'success',
+        message: data.pullRequestNumber
+          ? `Submitted! Pull Request #${data.pullRequestNumber} opened (${data.filePath}). Merge it on GitHub to publish.`
+          : `Submitted (${data.filePath}) to GitHub.`,
+      });
+    } catch (err) {
+      setPublishState({
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Unable to reach publishing Worker.',
+      });
+    }
+  };
+
+  const handleSaveWorkerUrl = (val: string) => {
+    setCustomWorkerUrl(val);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CUSTOM_WORKER_KEY, val.trim());
+    }
+  };
+
   const snippets: { label: string; text: string }[] = [
     {
       label: 'Equation',
@@ -189,7 +288,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
       {/* Header & Export Actions */}
-      <div className="flex flex-col gap-4 border-b border-[#D6CEBE] pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-[#322E28]">
+      <div className="flex flex-col gap-4 border-b border-[#D6CEBE] pb-5 lg:flex-row lg:items-end lg:justify-between dark:border-[#322E28]">
         <div>
           <p className="text-xs font-medium uppercase tracking-widest text-[#57534E] dark:text-[#A8A29E]">
             Live Markdown &amp; KaTeX Workbench
@@ -198,7 +297,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             Compose Article
           </h1>
           <p className="mt-1 text-sm text-[#57534E] dark:text-[#A8A29E]">
-            Author an essay with LaTeX equations, choose or create a topic, preview locally, or download the <code className="font-latex-mono text-xs">.md</code> file for GitHub Pages.
+            Write with full LaTeX equations, choose or create a topic, save locally, or submit a Pull Request via your Cloudflare Worker.
           </p>
         </div>
 
@@ -208,11 +307,12 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             onClick={() => {
               setCreatingTopic(false);
               setSource(DEFAULT_DRAFT);
+              setPublishState({ status: 'idle' });
             }}
             className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset Sample</span>
+            <span>Reset</span>
           </button>
 
           <button
@@ -228,7 +328,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy Markdown</span>
+                <span>Copy</span>
               </>
             )}
           </button>
@@ -245,13 +345,76 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
           <button
             type="button"
             onClick={handlePublishLocally}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] dark:bg-[#93C5FD] dark:text-[#141311] dark:hover:bg-[#BFDBFE]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
           >
             <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Publish Draft</span>
+            <span>Preview Locally</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleWorkerPublish}
+            disabled={publishState.status === 'submitting'}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60 dark:bg-[#93C5FD] dark:text-[#141311] dark:hover:bg-[#BFDBFE]"
+          >
+            <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{publishState.status === 'submitting' ? 'Publishing...' : 'Publish to Site'}</span>
+          </button>
+
+          {!siteConfig.publishWorkerUrl && (
+            <button
+              type="button"
+              onClick={() => setShowWorkerConfig((v) => !v)}
+              aria-label="Configure Cloudflare Worker endpoint"
+              title="Configure Worker URL"
+              className="inline-flex items-center justify-center rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-2 text-[#57534E] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#A8A29E] dark:hover:bg-[#26231F]"
+            >
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Worker URL Override Panel (if VITE_PUBLISH_WORKER_URL is not set at build time) */}
+      {showWorkerConfig && !siteConfig.publishWorkerUrl && (
+        <div className="mt-4 rounded-md border border-[#D6CEBE] bg-[#F7F4EE] p-4 dark:border-[#322E28] dark:bg-[#191714]">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <label htmlFor="worker-url-input" className="text-xs font-medium text-[#292524] dark:text-[#EAE6DF]">
+              Cloudflare Worker URL (or set <code className="font-latex-mono">PUBLISH_WORKER_URL</code> in GitHub Repository Variables)
+            </label>
+            <a
+              href="#/about"
+              className="text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD]"
+            >
+              View Worker setup guide
+            </a>
+          </div>
+          <input
+            id="worker-url-input"
+            type="url"
+            value={customWorkerUrl}
+            onChange={(e) => handleSaveWorkerUrl(e.target.value)}
+            placeholder="https://principia-publish-worker.your-subdomain.workers.dev"
+            className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 font-latex-mono text-xs text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+          />
+        </div>
+      )}
+
+      {/* Submission Feedback Banner */}
+      {publishState.status !== 'idle' && publishState.message && (
+        <div
+          role="status"
+          className={`mt-4 rounded-md border px-4 py-2.5 text-xs ${
+            publishState.status === 'error'
+              ? 'border-[#9A3412]/35 bg-[#FEF2F2] text-[#9A3412] dark:border-[#F87171]/35 dark:bg-[#2A1515] dark:text-[#FCA5A5]'
+              : publishState.status === 'success'
+                ? 'border-[#14532D]/30 bg-[#F0FDF4] text-[#14532D] dark:border-[#4ADE80]/30 dark:bg-[#13261A] dark:text-[#86EFAC]'
+                : 'border-[#D6CEBE] bg-[#F7F4EE] text-[#292524] dark:border-[#322E28] dark:bg-[#191714] dark:text-[#EAE6DF]'
+          }`}
+        >
+          {publishState.message}
+        </div>
+      )}
 
       {/* Article Metadata Bar (Author + Dynamic Topic Selector / Creator) */}
       <section
