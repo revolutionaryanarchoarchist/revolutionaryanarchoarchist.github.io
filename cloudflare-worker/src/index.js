@@ -129,12 +129,6 @@ export default {
     }
 
     const title = cleanSingleLine(rawTitle, 120);
-    const author = cleanSingleLine(
-      extractFrontmatterValue(markdown, 'author') || 'Contributing Author',
-      80
-    );
-    const topic = cleanSingleLine(extractFrontmatterValue(markdown, 'topic'), 60);
-
     const rawSlug = typeof payload.slug === 'string' && payload.slug ? payload.slug : title;
     const safeSlug = sanitizeSlug(rawSlug);
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -142,97 +136,38 @@ export default {
 
     const owner = encodeURIComponent(env.GITHUB_OWNER.trim());
     const repo = encodeURIComponent(env.GITHUB_REPO.trim());
-    const baseBranch = (env.GITHUB_BRANCH || 'main').trim();
-    const branchName = `submissions/${stamp}-${safeSlug}-${uniqueSuffix}`;
+    const targetBranch = (env.GITHUB_BRANCH || 'main').trim();
     const filePath = `src/posts/${stamp}-${safeSlug}-${uniqueSuffix}.md`;
-    const headers = githubHeaders(env.GITHUB_TOKEN);
 
-    // 1. Get base branch SHA
-    const refRes = await fetch(
-      `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(baseBranch)}`,
-      { headers }
-    );
-    if (!refRes.ok) {
-      return jsonResponse(
-        { error: `Could not read base branch "${baseBranch}" on GitHub` },
-        502,
-        cors
-      );
-    }
-    const refData = await refRes.json();
-    const baseSha = refData?.object?.sha;
-    if (!baseSha) {
-      return jsonResponse({ error: 'Missing base branch commit SHA' }, 502, cors);
-    }
-
-    // 2. Create submission branch
-    const createBranchRes = await fetch(
-      `https://api.github.com/repos/${owner}/${repo}/git/refs`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          ref: `refs/heads/${branchName}`,
-          sha: baseSha,
-        }),
-      }
-    );
-    if (!createBranchRes.ok) {
-      return jsonResponse({ error: 'Failed to create submission branch on GitHub' }, 502, cors);
-    }
-
-    // 3. Commit the Markdown file to src/posts/
     const putFileRes = await fetch(
       `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`,
       {
         method: 'PUT',
-        headers,
+        headers: githubHeaders(env.GITHUB_TOKEN),
         body: JSON.stringify({
-          message: `Add submitted article: ${title}`,
+          message: `Publish article: ${title}`,
           content: utf8ToBase64(`${markdown}\n`),
-          branch: branchName,
+          branch: targetBranch,
         }),
       }
     );
+
     if (!putFileRes.ok) {
-      return jsonResponse({ error: 'Failed to commit article file on GitHub' }, 502, cors);
+      return jsonResponse(
+        { error: `Failed to publish article to "${targetBranch}" on GitHub` },
+        502,
+        cors
+      );
     }
 
-    // 4. Open Pull Request
-    const prBodyLines = [
-      'Submitted via the Compose workbench.',
-      '',
-      `- **Title:** ${title}`,
-      `- **Author:** ${author}`,
-      ...(topic ? [`- **Topic:** ${topic}`] : []),
-      `- **File:** \`${filePath}\``,
-      '',
-      'Merge this Pull Request to build and publish to GitHub Pages.',
-    ];
-
-    const prRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        title: `New article: ${title}`,
-        head: branchName,
-        base: baseBranch,
-        body: prBodyLines.join('\n'),
-      }),
-    });
-
-    if (!prRes.ok) {
-      return jsonResponse({ error: 'Committed file, but failed to open Pull Request' }, 502, cors);
-    }
-
-    const prData = await prRes.json();
+    const putData = await putFileRes.json();
 
     return jsonResponse(
       {
         ok: true,
         filePath,
-        pullRequestNumber: prData.number,
-        pullRequestUrl: prData.html_url,
+        branch: targetBranch,
+        commitSha: putData?.commit?.sha,
       },
       201,
       cors

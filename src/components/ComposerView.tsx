@@ -219,7 +219,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
       return;
     }
 
-    setPublishState({ status: 'submitting', message: 'Submitting article to GitHub...' });
+    setPublishState({ status: 'submitting', message: 'Publishing article to GitHub...' });
     try {
       const res = await fetch(`${effectiveWorkerUrl}/api/publish`, {
         method: 'POST',
@@ -232,8 +232,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         filePath?: string;
-        pullRequestNumber?: number;
-        pullRequestUrl?: string;
+        branch?: string;
         error?: string;
       };
 
@@ -243,9 +242,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
 
       setPublishState({
         status: 'success',
-        message: data.pullRequestNumber
-          ? `Submitted! Pull Request #${data.pullRequestNumber} opened (${data.filePath}). Merge it on GitHub to publish.`
-          : `Submitted (${data.filePath}) to GitHub.`,
+        message: `Published to ${data.branch || 'main'} (${data.filePath}). GitHub Pages is rebuilding and will go live in about a minute.`,
       });
     } catch (err) {
       setPublishState({
@@ -297,7 +294,7 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             Compose Article
           </h1>
           <p className="mt-1 text-sm text-[#57534E] dark:text-[#A8A29E]">
-            Write with full LaTeX equations, choose or create a topic, save locally, or submit a Pull Request via your Cloudflare Worker.
+            Write with full LaTeX equations, choose or create a topic, save locally, or publish straight to your GitHub Pages site.
           </p>
         </div>
 

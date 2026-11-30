@@ -37,11 +37,11 @@ export function AboutView() {
           1. Card-Free Cloudflare Worker + GitHub Pages Pipeline
         </h2>
         <p>
-          Authors can publish directly from the browser using the included Cloudflare Worker (<code className="font-latex-mono text-sm">cloudflare-worker/</code>), which runs on Cloudflare's free tier without a credit card and opens Pull Requests directly in your GitHub repository:
+          Authors can publish directly from the browser using the included Cloudflare Worker (<code className="font-latex-mono text-sm">cloudflare-worker/</code>), which runs on Cloudflare's free tier without a credit card and commits new posts directly to your repository:
         </p>
         <ol className="ml-6 list-decimal space-y-3 text-base">
           <li>
-            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong> and <strong>Pull requests: Read and write</strong>.
+            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong>.
           </li>
           <li>
             <strong>Deploy the Worker:</strong> Create a Worker in Cloudflare Dashboard (or deploy from <code className="font-latex-mono text-xs">cloudflare-worker/</code>), paste <code className="font-latex-mono text-xs">cloudflare-worker/src/index.js</code>, add Text variables <code className="font-latex-mono text-xs">GITHUB_OWNER</code>, <code className="font-latex-mono text-xs">GITHUB_REPO</code>, <code className="font-latex-mono text-xs">GITHUB_BRANCH</code>, and <code className="font-latex-mono text-xs">ALLOWED_ORIGIN</code>, and add <code className="font-latex-mono text-xs">GITHUB_TOKEN</code> as an encrypted Secret.
@@ -50,11 +50,11 @@ export function AboutView() {
             <strong>Set the Worker URL on GitHub:</strong> In your repo's <em>Settings → Secrets and variables → Actions → Variables</em>, add <code className="font-latex-mono text-xs">PUBLISH_WORKER_URL</code> set to your <code className="font-latex-mono text-xs">https://...workers.dev</code> URL, and set <em>Settings → Pages → Source</em> to <strong>GitHub Actions</strong>.
           </li>
           <li>
-            <strong>Publish &amp; review:</strong> When someone clicks <strong>Publish to Site</strong> in{' '}
+            <strong>Automatic publishing:</strong> When someone clicks <strong>Publish to Site</strong> in{' '}
             <a href="#/compose" className="text-[#1E3A8A] underline underline-offset-3 dark:text-[#93C5FD]">
               Compose
             </a>
-            , the Worker commits the <code className="font-latex-mono text-xs">.md</code> file to a new branch and opens a Pull Request. Merging the PR deploys the updated site to GitHub Pages.
+            , the Worker commits the <code className="font-latex-mono text-xs">.md</code> file straight to <code className="font-latex-mono text-xs">main</code>, which triggers GitHub Actions to rebuild and publish to GitHub Pages automatically.
           </li>
         </ol>
 
