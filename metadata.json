@@ -1,0 +1,6 @@
+{
+  "name": "Principia Notes",
+  "description": "A responsive, LaTeX-typeset academic blog built for static GitHub Pages hosting with KaTeX mathematical typesetting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
