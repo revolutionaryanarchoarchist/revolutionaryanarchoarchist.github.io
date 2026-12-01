@@ -34,29 +34,26 @@ export function AboutView() {
 
       <section className="mt-10 space-y-5 font-latex-serif text-[1.125rem] leading-relaxed text-[#1C1917] dark:text-[#E7E3DC]">
         <h2 className="border-b border-[#E7E2D8] pb-2 text-2xl font-semibold dark:border-[#2C2925]">
-          1. Card-Free Cloudflare Worker + GitHub Pages Pipeline
+          1. Platform Architecture
         </h2>
         <p>
-          Authors can publish directly from the browser using the included Cloudflare Worker (<code className="font-latex-mono text-sm">cloudflare-worker/</code>), which runs on Cloudflare's free tier without a credit card and commits new posts directly to your repository:
+          {siteConfig.title} operates as a Git-backed static publication: articles live as plain Markdown files alongside their media assets in the repository, while a lightweight edge gateway handles browser submissions from{' '}
+          <a href="#/compose" className="text-[#1E3A8A] underline underline-offset-3 dark:text-[#93C5FD]">
+            Compose
+          </a>
+          . There is no runtime database or application server.
         </p>
-        <ol className="ml-6 list-decimal space-y-3 text-base">
+        <ul className="ml-6 list-disc space-y-3 text-base">
           <li>
-            <strong>Create a GitHub token:</strong> In GitHub <em>Settings → Developer settings → Fine-grained tokens</em>, generate a token scoped to your blog repository with <strong>Contents: Read and write</strong> and <strong>Actions: Read and write</strong>.
+            <strong>Static Frontend &amp; Typesetting Engine:</strong> Built as a React and Vite single-page application using hash routing (<code className="font-latex-mono text-xs">#/post/…</code>). All <code className="font-latex-mono text-xs">src/posts/*.md</code> files are discovered at build time, compiled through a custom LaTeX-first pipeline (extracting math for <strong>KaTeX</strong> before Markdown parsing and <strong>DOMPurify</strong> sanitization), and rendered identically in both published articles and the live Compose preview.
           </li>
           <li>
-            <strong>Deploy the Worker:</strong> Create a Worker in Cloudflare Dashboard (or deploy from <code className="font-latex-mono text-xs">cloudflare-worker/</code>), paste <code className="font-latex-mono text-xs">cloudflare-worker/src/index.js</code>, add Text variables <code className="font-latex-mono text-xs">GITHUB_OWNER</code>, <code className="font-latex-mono text-xs">GITHUB_REPO</code>, <code className="font-latex-mono text-xs">GITHUB_BRANCH</code>, and <code className="font-latex-mono text-xs">ALLOWED_ORIGIN</code>, and add <code className="font-latex-mono text-xs">GITHUB_TOKEN</code> as an encrypted Secret.
+            <strong>Edge Publishing Gateway:</strong> When an author submits an article or pasted GIF/video from Compose, the request goes to a Cloudflare Worker (<code className="font-latex-mono text-xs">POST /api/publish</code>). The Worker verifies the request origin, validates frontmatter and media sizes, commits attached animations/images to <code className="font-latex-mono text-xs">public/media/</code> and the article source to <code className="font-latex-mono text-xs">src/posts/</code> on <code className="font-latex-mono text-xs">main</code> via the GitHub Contents API, and dispatches the deployment workflow.
           </li>
           <li>
-            <strong>Set the Worker URL on GitHub:</strong> In your repo's <em>Settings → Secrets and variables → Actions → Variables</em>, add <code className="font-latex-mono text-xs">PUBLISH_WORKER_URL</code> set to your <code className="font-latex-mono text-xs">https://...workers.dev</code> URL, and set <em>Settings → Pages → Source</em> to <strong>GitHub Actions</strong>.
+            <strong>Automated Build &amp; Static Delivery:</strong> GitHub Actions (<code className="font-latex-mono text-xs">deploy.yml</code>) bundles the updated posts, KaTeX stylesheets, and media assets into static files and deploys them directly to GitHub Pages, keeping every published note versioned in Git history.
           </li>
-          <li>
-            <strong>Automatic publishing:</strong> When someone clicks <strong>Publish to Site</strong> in{' '}
-            <a href="#/compose" className="text-[#1E3A8A] underline underline-offset-3 dark:text-[#93C5FD]">
-              Compose
-            </a>
-            , the Worker commits the <code className="font-latex-mono text-xs">.md</code> file straight to <code className="font-latex-mono text-xs">main</code>, which triggers GitHub Actions to rebuild and publish to GitHub Pages automatically.
-          </li>
-        </ol>
+        </ul>
 
         <h2 className="mt-10 border-b border-[#E7E2D8] pb-2 text-2xl font-semibold dark:border-[#2C2925]">
           2. Supported LaTeX Syntax &amp; Environments

@@ -215,7 +215,19 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
           </span>
         </div>
 
-        {filteredPosts.length === 0 ? (
+        {posts.length === 0 ? (
+          <div className="py-12 text-center">
+            <p className="font-latex-serif text-lg text-[#57534E] dark:text-[#A8A29E]">
+              No monographs have been published yet.
+            </p>
+            <a
+              href="#/compose"
+              className="mt-3 inline-block text-sm font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD]"
+            >
+              Compose the first paper →
+            </a>
+          </div>
+        ) : filteredPosts.length === 0 ? (
           <div className="py-12 text-center">
             <p className="font-latex-serif text-lg text-[#57534E] dark:text-[#A8A29E]">
               No monographs matched your filter criteria.
