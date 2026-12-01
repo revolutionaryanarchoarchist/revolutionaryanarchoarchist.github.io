@@ -157,9 +157,9 @@ When $s$ is complex, $e^{-st}$ traces a spiraling trajectory in the complex plan
 
 As more interval vectors are added, the tip-to-tail sum spirals inward toward a single limiting point in the complex plane. This limiting point is the exact value of the integral $F(s)$.
 
-<video controls muted loop width="720" src="animations/06_spiral_vector_sum.mp4"></video>
 
-*Animation: the spiraling tip-to-tail sum. For complex s, the interval averages of e^{-st} chain together and spiral in to the value of the integral.* ([open video](animations/06_spiral_vector_sum.mp4))
+![spiral vector sum](./media/20261201-06-spiral-vector-sum-p5t9.mp4)
+
 
 
 **Trajectory Examples: Flower Petals and Star Patterns**
