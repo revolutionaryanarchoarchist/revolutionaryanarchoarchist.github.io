@@ -25,7 +25,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E7E2D8] bg-[#FBF9F5]/95 backdrop-blur-sm dark:border-[#2C2925] dark:bg-[#141311]/95">
+    <header className="no-print sticky top-0 z-30 border-b border-[#E7E2D8] bg-[#FBF9F5]/95 backdrop-blur-sm dark:border-[#2C2925] dark:bg-[#141311]/95">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-8">
         {/* Zone 1: Single-line Wordmark */}
         <a

@@ -118,7 +118,7 @@ export default function App() {
   }, [route.view, activePost]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FBF9F5] text-[#1C1917] transition-colors duration-150 dark:bg-[#141311] dark:text-[#EAE6DF]">
+    <div className="flex min-h-screen flex-col bg-[#FBF9F5] text-[#1C1917] transition-colors duration-150 dark:bg-[#141311] dark:text-[#EAE6DF] print:block print:min-h-0 print:bg-white print:text-black">
       <Header currentView={route.view} onNavigate={navigate} />
 
       <div className="flex-1">

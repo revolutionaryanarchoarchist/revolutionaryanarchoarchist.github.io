@@ -518,33 +518,274 @@
   scroll-margin-top: 5.5rem;
 }
 
+/* Screen defaults for print pagination wrapper */
+.print-layout-table,
+.print-layout-tbody,
+.print-layout-tr,
+.print-layout-td,
+.print-article-sheet {
+  display: block;
+}
+
+.print-layout-thead,
+.print-layout-tfoot {
+  display: none;
+}
+
 /* Print / Save as PDF Mode */
 @media print {
+  @page {
+    size: auto;
+    margin: 0;
+  }
+
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  header,
-  footer,
+
   aside,
   .no-print,
   .eq-copy-btn {
     display: none !important;
   }
+
   main {
     max-width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
   }
-  .latex-prose {
-    font-size: 11pt;
-    line-height: 1.55;
+
+  /* Fallback margins for pages without .print-layout-table (Home, Archive, About) */
+  main:not(:has(.print-layout-table)) {
+    padding: 20mm 22mm !important;
+  }
+
+  /* Repeating top & bottom page margins across every printed page */
+  .print-layout-table {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-layout-thead {
+    display: table-header-group !important;
+  }
+
+  .print-layout-tfoot {
+    display: table-footer-group !important;
+  }
+
+  .print-layout-tbody {
+    display: table-row-group !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-layout-tr {
+    display: table-row !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-layout-td-spacer {
+    display: table-cell !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  .print-page-spacer-top {
+    height: 20mm;
+  }
+
+  .print-page-spacer-bottom {
+    height: 20mm;
+  }
+
+  .print-layout-td {
+    display: table-cell !important;
+    padding: 0 22mm !important;
+    border: 0 !important;
+    vertical-align: top !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-article-sheet {
+    display: block !important;
+    max-width: 158mm;
+    margin: 0 auto;
+    break-inside: auto !important;
+  }
+
+  /* Reset dark mode overrides & typeset prose like a LaTeX monograph */
+  .latex-prose,
+  .dark .latex-prose {
+    font-size: 10.75pt;
+    line-height: 1.56;
     color: #000000 !important;
   }
-  .latex-env,
-  .latex-figure {
+
+  .latex-prose > p {
+    text-align: justify;
+    hyphens: auto;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .latex-prose.drop-cap > p:first-of-type::first-letter,
+  .dark .latex-prose.drop-cap > p:first-of-type::first-letter {
+    color: #000000 !important;
+  }
+
+  .latex-prose h2,
+  .dark .latex-prose h2 {
+    font-size: 14pt;
+    margin-top: 1.8rem;
+    margin-bottom: 0.65rem;
+    color: #000000 !important;
+    border-bottom-color: #b8b2a6 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .latex-prose h3,
+  .dark .latex-prose h3 {
+    font-size: 11.75pt;
+    margin-top: 1.35rem;
+    margin-bottom: 0.5rem;
+    color: #000000 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .latex-prose h4 {
+    font-size: 10.75pt;
+    color: #000000 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .latex-prose a,
+  .dark .latex-prose a {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+
+  .eq-row {
+    margin: 1.15rem 0;
+    padding: 0.25rem 0;
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .eq-math {
+    overflow: visible !important;
+  }
+
+  .eq-num,
+  .dark .eq-num {
+    color: #1c1917 !important;
+  }
+
+  .latex-env,
+  .dark .latex-env {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #fafafa !important;
+    border-color: #c8c4bc !important;
+    color: #000000 !important;
+  }
+
+  .latex-env-header,
+  .dark .latex-env-header,
+  .latex-env-title,
+  .dark .latex-env-title {
+    color: #000000 !important;
+  }
+
+  .latex-proof-label,
+  .latex-qed,
+  .dark .latex-qed {
+    color: #000000 !important;
+  }
+
+  .latex-figure,
+  .dark .latex-figure {
+    break-inside: avoid;
+    page-break-inside: avoid;
     background: #ffffff !important;
+    border-color: #c8c4bc !important;
+  }
+
+  .latex-figure figcaption,
+  .dark .latex-figure figcaption {
+    color: #333333 !important;
+  }
+
+  .latex-prose blockquote,
+  .dark .latex-prose blockquote {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #fafafa !important;
+    border-color: #999999 !important;
+    color: #1c1917 !important;
+  }
+
+  .latex-prose :not(pre) > code,
+  .dark .latex-prose :not(pre) > code {
+    background: #f4f4f4 !important;
+    border-color: #d4d4d4 !important;
+    color: #000000 !important;
+  }
+
+  .latex-prose pre,
+  .dark .latex-prose pre {
+    background: #f7f7f7 !important;
     border-color: #cccccc !important;
+    color: #000000 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow: visible !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .latex-prose .table-wrap {
+    overflow: visible !important;
+  }
+
+  .latex-prose table,
+  .dark .latex-prose table {
+    border-top-color: #000000 !important;
+    border-bottom-color: #000000 !important;
+    color: #000000 !important;
+  }
+
+  .latex-prose thead tr,
+  .dark .latex-prose thead tr {
+    border-bottom-color: #000000 !important;
+  }
+
+  .latex-prose tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .latex-footnotes,
+  .dark .latex-footnotes {
+    border-top-color: #888888 !important;
+    color: #1c1917 !important;
+    font-size: 9.25pt;
   }
 }

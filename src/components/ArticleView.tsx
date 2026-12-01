@@ -59,64 +59,83 @@ export function ArticleView({
         </a>
       </div>
 
-      {/* LaTeX Document Title Block */}
-      <header className="mx-auto max-w-[68ch] border-b border-[#D6CEBE] pb-8 text-center dark:border-[#322E28]">
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
-          {post.isLocalDraft && (
-            <>
-              <span className="font-medium text-[#1E3A8A] dark:text-[#93C5FD]">Local Draft</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          {post.meta.paperNumber && (
-            <>
-              <span className="font-latex-mono">{post.meta.paperNumber}</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          {post.meta.topic && (
-            <>
-              <span>{post.meta.topic}</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          <time dateTime={post.meta.date}>{formatAcademicDate(post.meta.date)}</time>
-        </div>
+      <table className="print-layout-table" role="presentation">
+        <thead className="print-layout-thead" aria-hidden="true">
+          <tr className="print-layout-tr">
+            <td className="print-layout-td-spacer">
+              <div className="print-page-spacer-top" />
+            </td>
+          </tr>
+        </thead>
+        <tfoot className="print-layout-tfoot" aria-hidden="true">
+          <tr className="print-layout-tr">
+            <td className="print-layout-td-spacer">
+              <div className="print-page-spacer-bottom" />
+            </td>
+          </tr>
+        </tfoot>
+        <tbody className="print-layout-tbody">
+          <tr className="print-layout-tr">
+            <td className="print-layout-td">
+              <div className="print-article-sheet">
+                {/* LaTeX Document Title Block */}
+                <header className="article-title-block mx-auto max-w-[68ch] border-b border-[#D6CEBE] pb-8 text-center dark:border-[#322E28] print:max-w-none print:border-b print:border-[#1c1917] print:pb-5">
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[#57534E] dark:text-[#A8A29E] print:text-[#44403c]">
+                    {post.isLocalDraft && (
+                      <>
+                        <span className="no-print font-medium text-[#1E3A8A] dark:text-[#93C5FD]">Local Draft</span>
+                        <span className="no-print" aria-hidden="true">·</span>
+                      </>
+                    )}
+                    {post.meta.paperNumber && (
+                      <>
+                        <span className="font-latex-mono">{post.meta.paperNumber}</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    {post.meta.topic && (
+                      <>
+                        <span>{post.meta.topic}</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    <time dateTime={post.meta.date}>{formatAcademicDate(post.meta.date)}</time>
+                  </div>
 
-        <h1
-          className="font-latex-serif mt-4 text-[clamp(1.95rem,3.8vw,2.85rem)] font-semibold leading-[1.15] tracking-tight text-[#1C1917] dark:text-[#F5F2EB]"
-          style={{ textWrap: 'balance' }}
-        >
-          {post.meta.title}
-        </h1>
+                  <h1
+                    className="font-latex-serif mt-4 text-[clamp(1.95rem,3.8vw,2.85rem)] font-semibold leading-[1.15] tracking-tight text-[#1C1917] dark:text-[#F5F2EB] print:mt-3 print:text-[21pt] print:leading-[1.18] print:text-black"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    {post.meta.title}
+                  </h1>
 
-        {post.meta.subtitle && (
-          <p className="font-latex-serif mt-3 text-lg italic leading-snug text-[#57534E] dark:text-[#C7C1B6]">
-            {post.meta.subtitle}
-          </p>
-        )}
+                  {post.meta.subtitle && (
+                    <p className="font-latex-serif mt-3 text-lg italic leading-snug text-[#57534E] dark:text-[#C7C1B6] print:mt-2 print:text-[12pt] print:text-[#333333]">
+                      {post.meta.subtitle}
+                    </p>
+                  )}
 
-        <p className="font-latex-serif mt-5 text-base text-[#292524] dark:text-[#D6D3CD]">
-          {post.meta.author}
-          <span className="mx-2 text-[#A8A29E]" aria-hidden="true">
-            ·
-          </span>
-          <span className="text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-            {post.readingMinutes} min read · {post.equationCount} display equations
-          </span>
-        </p>
+                  <p className="font-latex-serif mt-5 text-base text-[#292524] dark:text-[#D6D3CD] print:mt-3.5 print:text-[11pt] print:text-black">
+                    {post.meta.author}
+                    <span className="no-print mx-2 text-[#A8A29E]" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="no-print text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                      {post.readingMinutes} min read · {post.equationCount} display equations
+                    </span>
+                  </p>
 
-        {/* Formal LaTeX Abstract */}
-        {post.meta.abstract && (
-          <div className="mt-7 border-t border-[#E7E2D8] pt-5 text-left dark:border-[#2C2925]">
-            <p className="font-latex-serif text-[1.02rem] leading-relaxed text-[#292524] dark:text-[#D6D3CD]">
-              <span className="font-semibold uppercase tracking-wider text-xs font-latex-sans mr-2 text-[#1C1917] dark:text-[#F5F2EB]">
-                Abstract.
-              </span>
-              {post.meta.abstract}
-            </p>
-          </div>
-        )}
+                  {/* Formal LaTeX Abstract */}
+                  {post.meta.abstract && (
+                    <div className="mt-7 border-t border-[#E7E2D8] pt-5 text-left dark:border-[#2C2925] print:mt-4 print:border-[#d6cebe] print:pt-3.5">
+                      <p className="font-latex-serif text-[1.02rem] leading-relaxed text-[#292524] dark:text-[#D6D3CD] print:text-[10pt] print:leading-[1.5] print:text-black print:text-justify">
+                        <span className="font-semibold uppercase tracking-wider text-xs font-latex-sans mr-2 text-[#1C1917] dark:text-[#F5F2EB] print:text-black">
+                          Abstract.
+                        </span>
+                        {post.meta.abstract}
+                      </p>
+                    </div>
+                  )}
 
         {/* Document Toolbar (Below Abstract, never in top bar) */}
         <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E2D8] pt-4 text-left dark:border-[#2C2925]">
@@ -201,8 +220,8 @@ export function ArticleView({
       </header>
 
       {/* Responsive Reading Grid: 68ch Document Column + Right Margin Contents */}
-      <div className="mt-10 lg:grid lg:grid-cols-[minmax(0,68ch)_230px] lg:justify-center lg:gap-12">
-        <div className="mx-auto w-full max-w-[68ch] lg:mx-0">
+      <div className="mt-10 lg:grid lg:grid-cols-[minmax(0,68ch)_230px] lg:justify-center lg:gap-12 print:mt-6 print:block">
+        <div className="mx-auto w-full max-w-[68ch] lg:mx-0 print:max-w-none">
           {/* Mobile Collapsible Table of Contents */}
           {viewMode === 'typeset' && post.toc.length > 0 && (
             <details className="no-print mb-8 rounded-md border border-[#E2DCCF] bg-[#F7F4EE] px-4 py-3 lg:hidden dark:border-[#2E2A24] dark:bg-[#191714]">
@@ -338,6 +357,11 @@ export function ArticleView({
           </div>
         </aside>
       </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </main>
   );
 }

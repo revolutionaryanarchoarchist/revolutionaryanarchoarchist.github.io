@@ -9,7 +9,7 @@ interface FooterProps {
 
 export function Footer({ theme, onToggleTheme, onNavigate }: FooterProps) {
   return (
-    <footer className="mt-20 border-t border-[#E7E2D8] bg-[#F7F4EE] dark:border-[#2C2925] dark:bg-[#11100E]">
+    <footer className="no-print mt-20 border-t border-[#E7E2D8] bg-[#F7F4EE] dark:border-[#2C2925] dark:bg-[#11100E]">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="space-y-1">
           <p className="font-latex-serif text-base font-semibold text-[#1C1917] dark:text-[#F5F2EB]">
