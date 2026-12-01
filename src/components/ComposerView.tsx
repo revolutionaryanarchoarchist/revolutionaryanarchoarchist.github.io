@@ -1,17 +1,22 @@
 import {
+  ArrowLeft,
   BookOpenCheck,
   Check,
   CloudUpload,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   Film,
+  Lock,
   RotateCcw,
+  Save,
   Settings2,
   X,
 } from 'lucide-react';
-import { ClipboardEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { compileLatexMarkdown, MediaPreviewMap } from '../lib/latexMarkdown';
-import { formatAcademicDate } from '../lib/posts';
+import { BlogPostEntry, formatAcademicDate } from '../lib/posts';
 import { siteConfig } from '../siteConfig';
 import { MathContent } from './MathContent';
 
@@ -153,15 +158,35 @@ function isValidWorkerOrigin(urlStr: string): boolean {
 interface ComposerViewProps {
   existingTopics: string[];
   onPublishLocal: (slug: string, rawSource: string) => void;
+  editingPost?: BlogPostEntry;
+  editPassword?: string | null;
+  onUnlockEdit?: (password: string) => void;
+  onLockEdit?: () => void;
+  onCancelEdit?: () => void;
 }
 
-export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewProps) {
-  const [source, setSource] = useState<string>(DEFAULT_DRAFT);
+export function ComposerView({
+  existingTopics,
+  onPublishLocal,
+  editingPost,
+  editPassword,
+  onUnlockEdit,
+  onLockEdit,
+  onCancelEdit,
+}: ComposerViewProps) {
+  const [source, setSource] = useState<string>(() => editingPost?.rawSource || DEFAULT_DRAFT);
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [copied, setCopied] = useState<boolean>(false);
   const [creatingTopic, setCreatingTopic] = useState<boolean>(false);
   const [attachedMedia, setAttachedMedia] = useState<AttachedMedia[]>([]);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  const [passwordInput, setPasswordInput] = useState<string>('');
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [verifyingPassword, setVerifyingPassword] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string>('');
+  const [articlePassword, setArticlePassword] = useState<string>('');
+  const [showArticlePassword, setShowArticlePassword] = useState<boolean>(false);
 
   const [customWorkerUrl, setCustomWorkerUrl] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -177,6 +202,19 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachedMediaRef = useRef<AttachedMedia[]>(attachedMedia);
   attachedMediaRef.current = attachedMedia;
+
+  useEffect(() => {
+    for (const item of attachedMediaRef.current) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+    setAttachedMedia([]);
+    setCreatingTopic(false);
+    setPublishState({ status: 'idle' });
+    setAuthError('');
+    setPasswordInput('');
+    setArticlePassword('');
+    setSource(editingPost?.rawSource || DEFAULT_DRAFT);
+  }, [editingPost?.meta.slug, editingPost?.rawSource]);
 
   useEffect(() => {
     return () => {
@@ -361,8 +399,64 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
   };
 
   const handlePublishLocally = () => {
-    onPublishLocal(getSlug(), source);
+    const targetSlug = editingPost?.isLocalDraft ? editingPost.meta.slug : getSlug();
+    onPublishLocal(targetSlug, source);
   };
+
+  const handleUnlockSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+
+    if (!effectiveWorkerUrl) {
+      setAuthError('Enter your deployed Cloudflare Worker URL to verify the edit password.');
+      return;
+    }
+    if (!isValidWorkerOrigin(effectiveWorkerUrl)) {
+      setAuthError('Worker URL must begin with https:// (or http://localhost for local dev).');
+      return;
+    }
+    if (!passwordInput) {
+      setAuthError('Please enter the edit password.');
+      return;
+    }
+
+    if (!editingPost?.sourceFilePath) {
+      setAuthError('Missing repository file path for this article.');
+      return;
+    }
+
+    setVerifyingPassword(true);
+    try {
+      const res = await fetch(`${effectiveWorkerUrl}/api/verify-edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filePath: editingPost.sourceFilePath,
+          password: passwordInput,
+        }),
+      });
+
+      if (res.status === 404) {
+        throw new Error(
+          'Your Cloudflare Worker does not have /api/verify-edit yet. Update it with the latest cloudflare-worker/src/index.js.'
+        );
+      }
+
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Verification failed with status ${res.status}`);
+      }
+
+      onUnlockEdit?.(passwordInput);
+      setPasswordInput('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to verify password.');
+    } finally {
+      setVerifyingPassword(false);
+    }
+  };
+
+  const isEditingPublished = Boolean(editingPost && !editingPost.isLocalDraft);
 
   const handleWorkerPublish = async () => {
     if (!effectiveWorkerUrl) {
@@ -383,6 +477,30 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
       return;
     }
 
+    if (isEditingPublished && !editingPost?.sourceFilePath) {
+      setPublishState({
+        status: 'error',
+        message: 'Could not determine the repository file path for this article.',
+      });
+      return;
+    }
+
+    if (!isEditingPublished && articlePassword.length < 6) {
+      setPublishState({
+        status: 'error',
+        message: 'Set an Article Edit Password (at least 6 characters) before publishing so only you can edit this article later.',
+      });
+      return;
+    }
+
+    if (isEditingPublished && articlePassword.length > 0 && articlePassword.length < 6) {
+      setPublishState({
+        status: 'error',
+        message: 'New edit password must be at least 6 characters (or leave blank to keep the current password).',
+      });
+      return;
+    }
+
     const referencedMedia = attachedMedia
       .filter((m) => source.includes(m.filename))
       .map((m) => ({
@@ -392,40 +510,68 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
 
     setPublishState({
       status: 'submitting',
-      message:
-        referencedMedia.length > 0
+      message: isEditingPublished
+        ? referencedMedia.length > 0
+          ? `Uploading ${referencedMedia.length} media file(s) and saving changes...`
+          : 'Saving changes to GitHub...'
+        : referencedMedia.length > 0
           ? `Uploading ${referencedMedia.length} media file(s) and publishing article...`
           : 'Publishing article to GitHub...',
     });
 
     try {
-      const res = await fetch(`${effectiveWorkerUrl}/api/publish`, {
+      const endpoint = isEditingPublished ? `${effectiveWorkerUrl}/api/edit` : `${effectiveWorkerUrl}/api/publish`;
+      const bodyPayload = isEditingPublished
+        ? {
+            password: editPassword,
+            filePath: editingPost?.sourceFilePath,
+            markdown: source,
+            media: referencedMedia,
+            ...(articlePassword ? { newEditPassword: articlePassword } : {}),
+          }
+        : {
+            slug: getSlug(),
+            markdown: source,
+            media: referencedMedia,
+            editPassword: articlePassword,
+          };
+
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          slug: getSlug(),
-          markdown: source,
-          media: referencedMedia,
-        }),
+        body: JSON.stringify(bodyPayload),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         filePath?: string;
         branch?: string;
+        passwordUpdated?: boolean;
         workflowDispatched?: boolean;
         dispatchStatus?: number;
         error?: string;
       };
 
+      if (res.status === 401 && isEditingPublished) {
+        onLockEdit?.();
+        setAuthError(data.error || 'Incorrect password for this article. Please re-enter it.');
+        return;
+      }
+
       if (!res.ok || !data.ok) {
         throw new Error(data.error || `Upload failed with status ${res.status}`);
       }
 
+      if (isEditingPublished && data.passwordUpdated && articlePassword) {
+        onUnlockEdit?.(articlePassword);
+      }
+      setArticlePassword('');
+
+      const verb = isEditingPublished ? 'Saved changes to' : 'Published to';
       setPublishState({
         status: 'success',
         message: data.workflowDispatched
-          ? `Published to ${data.branch || 'main'} (${data.filePath}) and triggered deploy.yml. Your site will update in about a minute.`
-          : `Committed to ${data.branch || 'main'} (${data.filePath}), but deploy.yml dispatch returned ${data.dispatchStatus || 'error'}. Ensure GITHUB_TOKEN has Actions: Read and write permission.`,
+          ? `${verb} ${data.branch || 'main'} (${data.filePath}) and triggered deploy.yml. Your site will update in about a minute.`
+          : `${verb} ${data.branch || 'main'} (${data.filePath}), but deploy.yml dispatch returned ${data.dispatchStatus || 'error'}. Ensure GITHUB_TOKEN has Actions: Read and write permission.`,
       });
     } catch (err) {
       setPublishState({
@@ -465,28 +611,167 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
     },
   ];
 
+  if (editingPost && !editPassword) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-14 sm:px-8 sm:py-20">
+        <div className="rounded-md border border-[#D6CEBE] bg-[#F7F4EE] p-6 sm:p-8 dark:border-[#322E28] dark:bg-[#191714]">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-[#57534E] dark:text-[#A8A29E]">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Password Required</span>
+          </div>
+
+          <h1 className="font-latex-serif mt-2.5 text-2xl font-semibold text-[#1C1917] dark:text-[#F5F2EB]">
+            Unlock Article Editor
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+            Enter the edit password created for{' '}
+            <span className="font-medium text-[#1C1917] dark:text-[#EAE6DF]">
+              {editingPost.meta.title}
+            </span>{' '}
+            to unlock editing for this article.
+          </p>
+          {editingPost.sourceFilePath && (
+            <p className="font-latex-mono mt-1 text-xs text-[#78716C] dark:text-[#8C857B]">
+              {editingPost.sourceFilePath}
+            </p>
+          )}
+
+          <form onSubmit={handleUnlockSubmit} className="mt-6 space-y-4">
+            {!siteConfig.publishWorkerUrl && (
+              <div>
+                <label
+                  htmlFor="edit-worker-url"
+                  className="block text-xs font-medium text-[#292524] dark:text-[#EAE6DF]"
+                >
+                  Cloudflare Worker URL
+                </label>
+                <input
+                  id="edit-worker-url"
+                  type="url"
+                  value={customWorkerUrl}
+                  onChange={(e) => handleSaveWorkerUrl(e.target.value)}
+                  placeholder="https://principia-publish-worker.your-subdomain.workers.dev"
+                  className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 font-latex-mono text-xs text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+                />
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="edit-password-input"
+                className="block text-xs font-medium text-[#292524] dark:text-[#EAE6DF]"
+              >
+                Edit Password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="edit-password-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  autoComplete="current-password"
+                  autoFocus
+                  placeholder="Enter edit password"
+                  className="w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-2 pr-10 pl-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#78716C] hover:text-[#1C1917] dark:hover:text-[#EAE6DF]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {authError && (
+              <p
+                role="alert"
+                className="rounded-md border border-[#9A3412]/35 bg-[#FEF2F2] px-3 py-2 text-xs text-[#9A3412] dark:border-[#F87171]/35 dark:bg-[#2A1515] dark:text-[#FCA5A5]"
+              >
+                {authError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onCancelEdit}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3.5 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Back to Article</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={verifyingPassword}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60 dark:bg-[#93C5FD] dark:text-[#141311] dark:hover:bg-[#BFDBFE]"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{verifyingPassword ? 'Verifying...' : 'Unlock Editor'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
       {/* Header & Export Actions */}
       <div className="flex flex-col gap-4 border-b border-[#D6CEBE] pb-5 lg:flex-row lg:items-end lg:justify-between dark:border-[#322E28]">
         <div>
           <p className="text-xs font-medium uppercase tracking-widest text-[#57534E] dark:text-[#A8A29E]">
-            Live Markdown &amp; KaTeX Workbench
+            {editingPost
+              ? `Editing · ${editingPost.sourceFilePath || 'Local Draft'}`
+              : 'Live Markdown & KaTeX Workbench'}
           </p>
           <h1 className="font-latex-serif mt-1.5 text-3xl font-semibold text-[#1C1917] dark:text-[#F5F2EB]">
-            Compose Article
+            {editingPost ? 'Edit Article' : 'Compose Article'}
           </h1>
           <p className="mt-1 text-sm text-[#57534E] dark:text-[#A8A29E]">
-            Write with LaTeX equations, paste or drop GIFs and MP4/WebM animations directly into the editor, and publish straight to GitHub Pages.
+            {editingPost
+              ? 'Update the Markdown, LaTeX equations, or attached media below, then save changes back to the repository.'
+              : 'Write with LaTeX equations, paste or drop GIFs and MP4/WebM animations directly into the editor, and publish straight to GitHub Pages.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {editingPost && onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          )}
+
+          {isEditingPublished && onLockEdit && (
+            <button
+              type="button"
+              onClick={onLockEdit}
+              title="Lock editor and clear this article's password from memory"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lock</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               setCreatingTopic(false);
-              setSource(DEFAULT_DRAFT);
+              setSource(editingPost?.rawSource || DEFAULT_DRAFT);
               setPublishState({ status: 'idle' });
             }}
             className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
@@ -522,14 +807,16 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             <span>Download .md</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handlePublishLocally}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
-          >
-            <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Preview Locally</span>
-          </button>
+          {(!editingPost || editingPost.isLocalDraft) && (
+            <button
+              type="button"
+              onClick={handlePublishLocally}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-xs font-medium text-[#292524] transition-colors hover:bg-[#EFEAE0] dark:border-[#36322C] dark:bg-[#1B1916] dark:text-[#EAE6DF] dark:hover:bg-[#26231F]"
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{editingPost?.isLocalDraft ? 'Save Draft' : 'Preview Locally'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -537,8 +824,20 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
             disabled={publishState.status === 'submitting'}
             className="inline-flex items-center gap-1.5 rounded-md bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60 dark:bg-[#93C5FD] dark:text-[#141311] dark:hover:bg-[#BFDBFE]"
           >
-            <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{publishState.status === 'submitting' ? 'Publishing...' : 'Publish to Site'}</span>
+            {isEditingPublished ? (
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {publishState.status === 'submitting'
+                ? isEditingPublished
+                  ? 'Saving...'
+                  : 'Publishing...'
+                : isEditingPublished
+                  ? 'Save Changes'
+                  : 'Publish to Site'}
+            </span>
           </button>
 
           {!siteConfig.publishWorkerUrl && (
@@ -596,10 +895,10 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
         </div>
       )}
 
-      {/* Article Metadata Bar (Author + Dynamic Topic Selector / Creator) */}
+      {/* Article Metadata Bar (Title, Author, Dynamic Topic, Per-Article Edit Password) */}
       <section
         aria-label="Article metadata"
-        className="mt-5 grid grid-cols-1 gap-4 rounded-md border border-[#E2DCCF] bg-[#F7F4EE] p-4 sm:grid-cols-3 dark:border-[#2E2A24] dark:bg-[#191714]"
+        className="mt-5 grid grid-cols-1 gap-4 rounded-md border border-[#E2DCCF] bg-[#F7F4EE] p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-[#2E2A24] dark:bg-[#191714]"
       >
         <div>
           <label
@@ -669,6 +968,40 @@ export function ComposerView({ existingTopics, onPublishLocal }: ComposerViewPro
                 className="w-full rounded-md border border-[#1E3A8A] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:outline-none dark:border-[#93C5FD] dark:bg-[#141311] dark:text-[#EAE6DF]"
               />
             )}
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="compose-article-password"
+            className="block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+          >
+            {isEditingPublished ? 'New Edit Password (optional)' : 'Article Edit Password'}
+          </label>
+          <div className="relative mt-1.5">
+            <input
+              id="compose-article-password"
+              type={showArticlePassword ? 'text' : 'password'}
+              value={articlePassword}
+              onChange={(e) => setArticlePassword(e.target.value)}
+              autoComplete="new-password"
+              placeholder={
+                isEditingPublished ? 'Leave blank to keep current' : 'Min 6 chars (for this doc only)'
+              }
+              className="w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-2 pr-9 pl-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowArticlePassword((v) => !v)}
+              aria-label={showArticlePassword ? 'Hide password' : 'Show password'}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#78716C] hover:text-[#1C1917] dark:hover:text-[#EAE6DF]"
+            >
+              {showArticlePassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
       </section>

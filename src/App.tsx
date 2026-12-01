@@ -23,6 +23,10 @@ function parseHashRoute(hash: string): ParsedRoute {
     const slug = decodeURIComponent(clean.slice('/post/'.length).replace(/\/+$/, ''));
     return { view: 'post', slug };
   }
+  if (clean.startsWith('/edit/')) {
+    const slug = decodeURIComponent(clean.slice('/edit/'.length).replace(/\/+$/, ''));
+    return { view: 'edit', slug };
+  }
   if (clean === '/archive') {
     return { view: 'archive' };
   }
@@ -37,6 +41,7 @@ function parseHashRoute(hash: string): ParsedRoute {
 
 export default function App() {
   const [postsVersion, setPostsVersion] = useState(0);
+  const [unlockedPasswords, setUnlockedPasswords] = useState<Record<string, string>>({});
   const posts = useMemo(() => getAllPosts(), [postsVersion]);
   const topics = useMemo(() => getAllTopics(posts), [posts]);
 
@@ -89,7 +94,7 @@ export default function App() {
   };
 
   const activePost =
-    route.view === 'post' && route.slug
+    (route.view === 'post' || route.view === 'edit') && route.slug
       ? posts.find((p) => p.meta.slug === route.slug)
       : undefined;
   const activePostIndex = activePost
@@ -99,6 +104,8 @@ export default function App() {
   useEffect(() => {
     if (route.view === 'post' && activePost) {
       document.title = `${activePost.meta.title} — ${siteConfig.title}`;
+    } else if (route.view === 'edit' && activePost) {
+      document.title = `Edit: ${activePost.meta.title} — ${siteConfig.title}`;
     } else if (route.view === 'archive') {
       document.title = `Archive — ${siteConfig.title}`;
     } else if (route.view === 'compose') {
@@ -125,9 +132,30 @@ export default function App() {
                 : undefined
             }
             onNavigate={navigate}
+            onEditPost={(slug) => navigate(`#/edit/${slug}`)}
             onDeleteLocalPost={handleDeleteLocalPost}
           />
-        ) : route.view === 'post' && !activePost ? (
+        ) : route.view === 'edit' && activePost ? (
+          <ComposerView
+            existingTopics={topics}
+            onPublishLocal={handlePublishLocal}
+            editingPost={activePost}
+            editPassword={
+              activePost.isLocalDraft ? '__local__' : unlockedPasswords[activePost.meta.slug] || null
+            }
+            onUnlockEdit={(pw) =>
+              setUnlockedPasswords((prev) => ({ ...prev, [activePost.meta.slug]: pw }))
+            }
+            onLockEdit={() =>
+              setUnlockedPasswords((prev) => {
+                const next = { ...prev };
+                delete next[activePost.meta.slug];
+                return next;
+              })
+            }
+            onCancelEdit={() => navigate(`#/post/${activePost.meta.slug}`)}
+          />
+        ) : (route.view === 'post' || route.view === 'edit') && !activePost ? (
           <main className="mx-auto max-w-2xl px-4 py-20 text-center">
             <h1 className="font-latex-serif text-3xl font-semibold">Monograph Not Found</h1>
             <p className="font-latex-serif mt-3 text-base text-[#57534E] dark:text-[#A8A29E]">

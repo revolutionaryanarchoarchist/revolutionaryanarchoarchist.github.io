@@ -3,6 +3,7 @@ export type { CompiledPost } from './latexMarkdown';
 
 export interface BlogPostEntry extends CompiledPost {
   isLocalDraft?: boolean;
+  sourceFilePath?: string;
 }
 
 const LOCAL_POSTS_KEY = 'principia-local-posts-v1';
@@ -24,10 +25,12 @@ export function getStaticPosts(): BlogPostEntry[] {
   if (cachedStaticPosts) return cachedStaticPosts;
 
   cachedStaticPosts = Object.entries(rawModules).map(([path, raw]) => {
+    const filename = path.split('/').pop() || '';
     const slug = filenameToSlug(path);
     return {
       ...compileLatexMarkdown(raw, slug),
       isLocalDraft: false,
+      sourceFilePath: filename ? `src/posts/${filename}` : undefined,
     };
   });
 

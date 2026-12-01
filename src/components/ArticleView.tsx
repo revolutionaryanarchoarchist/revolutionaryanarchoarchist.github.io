@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Code2, Copy, FileText, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Code2, Copy, FileText, Pencil, Printer, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BlogPostEntry, formatAcademicDate } from '../lib/posts';
 import { MathContent } from './MathContent';
@@ -8,6 +8,7 @@ interface ArticleViewProps {
   prevPost?: BlogPostEntry;
   nextPost?: BlogPostEntry;
   onNavigate: (hash: string) => void;
+  onEditPost?: (slug: string) => void;
   onDeleteLocalPost?: (slug: string) => void;
 }
 
@@ -16,6 +17,7 @@ export function ArticleView({
   prevPost,
   nextPost,
   onNavigate,
+  onEditPost,
   onDeleteLocalPost,
 }: ArticleViewProps) {
   const [viewMode, setViewMode] = useState<'typeset' | 'source'>('typeset');
@@ -146,6 +148,17 @@ export function ArticleView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onEditPost && (
+              <button
+                type="button"
+                onClick={() => onEditPost(post.meta.slug)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#1E3A8A]/40 bg-[#FBF9F5] px-3 py-1.5 text-xs font-medium text-[#1E3A8A] transition-colors hover:bg-[#EFF6FF] dark:border-[#93C5FD]/40 dark:bg-[#1B1916] dark:text-[#93C5FD] dark:hover:bg-[#1E293B]"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+            )}
+
             {post.isLocalDraft && onDeleteLocalPost && (
               <button
                 type="button"
@@ -219,7 +232,7 @@ export function ArticleView({
             <div className="rounded-md border border-[#E2DCCF] bg-[#F4F0E8] p-4 sm:p-6 dark:border-[#2E2A24] dark:bg-[#1A1815]">
               <div className="mb-3 flex items-center justify-between border-b border-[#E2DCCF] pb-2 dark:border-[#2E2A24]">
                 <span className="font-latex-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
-                  src/posts/{post.meta.slug}.md
+                  {post.sourceFilePath || `src/posts/${post.meta.slug}.md`}
                 </span>
                 <span className="text-xs text-[#57534E] dark:text-[#A8A29E]">Markdown + LaTeX</span>
               </div>

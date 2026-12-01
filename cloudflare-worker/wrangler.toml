@@ -10,6 +10,6 @@ GITHUB_BRANCH = "main"
 # Comma-separated browser origins allowed to call POST /api/publish
 ALLOWED_ORIGIN = "https://your-github-username.github.io,http://localhost:3000"
 
-# Set this one secret via CLI or Cloudflare Dashboard (never commit real secrets here):
+# Set this secret via CLI or Cloudflare Dashboard (never commit real secrets here):
 #   npx wrangler secret put GITHUB_TOKEN
-#   (Fine-grained PAT with Contents: Read & write and Pull requests: Read & write)
+#   (Fine-grained PAT with Contents: Read & write and Actions: Read & write)

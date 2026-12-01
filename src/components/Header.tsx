@@ -2,7 +2,7 @@ import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { siteConfig } from '../siteConfig';
 
-export type RouteView = 'home' | 'post' | 'archive' | 'compose' | 'about';
+export type RouteView = 'home' | 'post' | 'archive' | 'compose' | 'edit' | 'about';
 
 interface HeaderProps {
   currentView: RouteView;
@@ -43,7 +43,8 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
             const isActive =
-              currentView === item.view || (currentView === 'post' && item.view === 'home');
+              currentView === item.view ||
+              ((currentView === 'post' || currentView === 'edit') && item.view === 'home');
             return (
               <a
                 key={item.hash}
@@ -92,7 +93,8 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {navItems.map((item) => {
               const isActive =
-                currentView === item.view || (currentView === 'post' && item.view === 'home');
+                currentView === item.view ||
+                ((currentView === 'post' || currentView === 'edit') && item.view === 'home');
               return (
                 <a
                   key={item.hash}
