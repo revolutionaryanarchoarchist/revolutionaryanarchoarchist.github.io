@@ -136,7 +136,7 @@ $$I(s) = \int_{0}^{\infty} e^{-st} \, dt$$
 *   For general $s > 0$, multiplying $t$ by $s$ horizontally compresses the curve by a factor of $s$. Consequently, the total area scales down to $\frac{1}{s}$. As $s \to 0^+$, the area under the curve approaches $\infty$.
 
 
-![area under decaying exponential](./media/20261201-04-area-under-decaying-exponential-xjfb.mp4)
+![area under decaying exponential](./media/04_area_under_decaying_exponential.mp4)
 
 **The Interval Average Perspective**
 Instead of calculating area directly, partition the domain into unit intervals $[0, 1], [1, 2], [2, 3], \dots$:
