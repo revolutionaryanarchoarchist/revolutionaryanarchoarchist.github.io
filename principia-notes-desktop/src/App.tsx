@@ -35,7 +35,19 @@ import {
   saveMarkdownFileToDisk,
 } from './lib/desktopFs';
 import { compileLatexMarkdown, MediaPreviewMap } from './lib/latexMarkdown';
-import { formatAcademicDate } from './lib/posts';
+
+function formatAcademicDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [y, m, d] = parts;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 const RECENT_FILES_KEY = 'principia-desktop-recent-v1';
 const SETTINGS_KEY = 'principia-desktop-settings-v1';
