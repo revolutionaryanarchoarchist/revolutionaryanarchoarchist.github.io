@@ -24,6 +24,8 @@
   - Dedicated `@media print` stylesheet with zeroed browser headers/footers, consistent page margins across multi-page output, clean black-on-white ink, and page-break protection around equations, theorems, figures, and table rows.
 - **Paper & Night Modes**
   - Warm archival paper light theme and low-glare dark mode toggle persisted in browser preferences.
+- **Linux Desktop App (`Tauri v2`)**
+  - Native desktop wrapper (`src-tauri/`) opening directly into the **File Workspace** (`#/workspace`) with **Open Files…** (`Ctrl+O`), **Create New** (`Ctrl+N`), **Save** (`Ctrl+S`), **Save As…** (`Ctrl+Shift+S`), recent-file tracking, drag-and-drop file loading, and an instant **View Only / Editor** toggle (`Ctrl+E`) to show the split-pane editor or hide it into a clean typeset reader.
 
 ---
 
@@ -54,6 +56,7 @@ Principia Notes runs without a database or application server:
 │   └── wrangler.toml             # Worker configuration template
 ├── public/
 │   └── media/                    # Uploaded GIFs, images, and MP4/WebM videos
+├── src-tauri/                    # Tauri v2 Linux desktop app (Rust, capabilities, AppImage/deb)
 ├── src/
 │   ├── components/
 │   │   ├── AboutView.tsx         # Architecture overview & LaTeX syntax reference
@@ -63,8 +66,10 @@ Principia Notes runs without a database or application server:
 │   │   ├── Footer.tsx            # Theme toggle & quick links
 │   │   ├── Header.tsx            # Sticky navigation bar
 │   │   ├── HomeView.tsx          # Masthead, search, topic filters & post index
-│   │   └── MathContent.tsx       # Hydrated prose wrapper with Copy TeX & anchor scroll
+│   │   ├── MathContent.tsx       # Hydrated prose wrapper with Copy TeX & anchor scroll
+│   │   └── WorkspaceView.tsx     # File launcher, multi-file drawer & View-Only/Editor toggle
 │   ├── lib/
+│   │   ├── desktopFs.ts          # Tauri v2 & browser file open/save + local media resolver
 │   │   ├── latexMarkdown.ts      # LaTeX-first Markdown compiler, KaTeX & DOMPurify
 │   │   └── posts.ts              # Build-time Markdown loader & local draft storage
 │   ├── posts/                    # Published Markdown + LaTeX articles (*.md)
@@ -113,6 +118,48 @@ Optionally create a `.env` file based on `.env.example` to bake your publishing 
 
 ```env
 VITE_PUBLISH_WORKER_URL="https://principia-publish-worker.your-subdomain.workers.dev"
+```
+
+---
+
+## Linux Desktop App (Tauri)
+
+Principia Notes includes a native **Linux desktop workspace** built with **Tauri v2**, accessible in the browser via `#/workspace` (**Files** in the header) and launched by default when running the desktop binary.
+
+### Desktop Workspace Shortcuts & Features
+
+- `Ctrl+O` — Open one or more `.md` / `.markdown` / `.tex` files from disk
+- `Ctrl+N` — Create a new monograph and pop open the editor
+- `Ctrl+E` — Toggle between **Editor** (split-pane LaTeX/Markdown source + live preview) and **View Only** (distraction-free typeset reader)
+- `Ctrl+S` / `Ctrl+Shift+S` — Save / Save As… (pasted GIFs, images, and videos are written to a `./media/` folder beside the `.md` file)
+
+### Linux Build Prerequisites
+
+Install **Rust / Cargo** via `rustup` and the Tauri v2 GTK/WebKitGTK system packages (Debian / Ubuntu):
+
+```bash
+sudo apt update
+sudo apt install -y \
+  libwebkit2gtk-4.1-dev \
+  build-essential \
+  curl \
+  wget \
+  file \
+  libxdo-dev \
+  libssl-dev \
+  libayatana-appindicator3-dev \
+  librsvg2-dev \
+  patchelf
+```
+
+### Run & Package on Linux
+
+```bash
+# Run the desktop app in development mode (reloads frontend on port 3000)
+npm run tauri:dev
+
+# Build release Linux installers (.AppImage and .deb under src-tauri/target/release/bundle/)
+npm run tauri:build
 ```
 
 ---
