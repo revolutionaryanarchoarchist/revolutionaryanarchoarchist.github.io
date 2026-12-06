@@ -25,7 +25,7 @@
 - **Paper & Night Modes**
   - Warm archival paper light theme and low-glare dark mode toggle persisted in browser preferences.
 - **Linux Desktop App (`Tauri v2`)**
-  - Native desktop wrapper (`src-tauri/`) opening directly into the **File Workspace** (`#/workspace`) with **Open Files…** (`Ctrl+O`), **Create New** (`Ctrl+N`), **Save** (`Ctrl+S`), **Save As…** (`Ctrl+Shift+S`), recent-file tracking, drag-and-drop file loading, and an instant **View Only / Editor** toggle (`Ctrl+E`) to show the split-pane editor or hide it into a clean typeset reader.
+  - Standalone Linux desktop workspace (`desktop.html` + `src/DesktopApp.tsx`, packaged via `src-tauri/`) with a dedicated top bar for opening/creating/saving files (`Ctrl+O`, `Ctrl+N`, `Ctrl+S`, `Ctrl+Shift+S`), a **Settings** menu (`Ctrl+,`), a Files sidebar, recent-file tracking, drag-and-drop loading, and an instant **View Only / Editor** toggle (`Ctrl+E`).
 
 ---
 
@@ -66,24 +66,27 @@ Principia Notes runs without a database or application server:
 │   │   ├── Footer.tsx            # Theme toggle & quick links
 │   │   ├── Header.tsx            # Sticky navigation bar
 │   │   ├── HomeView.tsx          # Masthead, search, topic filters & post index
-│   │   ├── MathContent.tsx       # Hydrated prose wrapper with Copy TeX & anchor scroll
-│   │   └── WorkspaceView.tsx     # File launcher, multi-file drawer & View-Only/Editor toggle
+│   │   └── MathContent.tsx       # Hydrated prose wrapper with Copy TeX & anchor scroll
 │   ├── lib/
 │   │   ├── desktopFs.ts          # Tauri v2 & browser file open/save + local media resolver
 │   │   ├── latexMarkdown.ts      # LaTeX-first Markdown compiler, KaTeX & DOMPurify
 │   │   └── posts.ts              # Build-time Markdown loader & local draft storage
 │   ├── posts/                    # Published Markdown + LaTeX articles (*.md)
-│   ├── App.tsx                   # Hash router & application state
+│   ├── App.tsx                   # Website hash router & application state
+│   ├── DesktopApp.tsx            # Standalone Tauri desktop app (Files, top bar & Settings)
+│   ├── desktop-main.tsx          # Desktop app React entry point
 │   ├── index.css                 # Tailwind CSS, LaTeX book styles & print stylesheet
-│   ├── main.tsx                  # React entry point
+│   ├── main.tsx                  # Website React entry point
 │   └── siteConfig.ts             # Site title, subtitle, affiliation & worker URL
 ├── .env.example
-├── index.html
+├── desktop.html                  # Desktop app HTML entry point
+├── index.html                    # Website HTML entry point
 ├── LICENSE                       # GNU General Public License v2.0
 ├── metadata.json
 ├── package.json
 ├── tsconfig.json
-└── vite.config.ts
+├── vite.config.ts
+└── vite.desktop.config.ts
 ```
 
 ---
@@ -124,14 +127,15 @@ VITE_PUBLISH_WORKER_URL="https://principia-publish-worker.your-subdomain.workers
 
 ## Linux Desktop App (Tauri)
 
-Principia Notes includes a native **Linux desktop workspace** built with **Tauri v2**, accessible in the browser via `#/workspace` (**Files** in the header) and launched by default when running the desktop binary.
+Principia Notes includes a dedicated **Linux desktop application** built with **Tauri v2** (`desktop.html` -> `src/DesktopApp.tsx`), kept completely separate from the static blog website. It includes only the **Files** workspace, a **top bar** for opening/creating/saving files, and a **Settings** menu.
 
 ### Desktop Workspace Shortcuts & Features
 
 - `Ctrl+O` — Open one or more `.md` / `.markdown` / `.tex` files from disk
-- `Ctrl+N` — Create a new monograph and pop open the editor
+- `Ctrl+N` — Create a new file and pop open the editor
 - `Ctrl+E` — Toggle between **Editor** (split-pane LaTeX/Markdown source + live preview) and **View Only** (distraction-free typeset reader)
 - `Ctrl+S` / `Ctrl+Shift+S` — Save / Save As… (pasted GIFs, images, and videos are written to a `./media/` folder beside the `.md` file)
+- `Ctrl+,` — Open or close the **Settings** menu (theme, default open mode, default author, typography sizes, reading width, drop caps, TOC)
 
 ### Linux Build Prerequisites
 
@@ -154,7 +158,12 @@ sudo apt install -y \
 
 ### Run & Package on Linux
 
+Run these commands from the **repository root** (not inside `src-tauri/`):
+
 ```bash
+# Install Node dependencies (including @tauri-apps/cli)
+npm install --legacy-peer-deps
+
 # Run the desktop app in development mode (reloads frontend on port 3000)
 npm run tauri:dev
 

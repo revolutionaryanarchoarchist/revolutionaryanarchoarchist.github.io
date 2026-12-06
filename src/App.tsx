@@ -6,8 +6,6 @@ import { ComposerView } from './components/ComposerView';
 import { Footer } from './components/Footer';
 import { Header, RouteView } from './components/Header';
 import { HomeView } from './components/HomeView';
-import { WorkspaceView } from './components/WorkspaceView';
-import { isDesktopTauri } from './lib/desktopFs';
 import { deleteLocalPost, getAllPosts, getAllTopics, saveLocalPost } from './lib/posts';
 import { siteConfig } from './siteConfig';
 
@@ -19,12 +17,6 @@ interface ParsedRoute {
 function parseHashRoute(hash: string): ParsedRoute {
   const clean = hash.replace(/^#/, '');
   if (!clean || clean === '/') {
-    return { view: isDesktopTauri() ? 'workspace' : 'home' };
-  }
-  if (clean === '/workspace') {
-    return { view: 'workspace' };
-  }
-  if (clean === '/articles') {
     return { view: 'home' };
   }
   if (clean.startsWith('/post/')) {
@@ -44,7 +36,7 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (clean === '/about') {
     return { view: 'about' };
   }
-  return { view: isDesktopTauri() ? 'workspace' : 'home' };
+  return { view: 'home' };
 }
 
 export default function App() {
@@ -110,9 +102,7 @@ export default function App() {
     : -1;
 
   useEffect(() => {
-    if (route.view === 'workspace') {
-      document.title = `Workspace — ${siteConfig.title}`;
-    } else if (route.view === 'post' && activePost) {
+    if (route.view === 'post' && activePost) {
       document.title = `${activePost.meta.title} — ${siteConfig.title}`;
     } else if (route.view === 'edit' && activePost) {
       document.title = `Edit: ${activePost.meta.title} — ${siteConfig.title}`;
@@ -179,8 +169,6 @@ export default function App() {
               Return to Contents
             </button>
           </main>
-        ) : route.view === 'workspace' ? (
-          <WorkspaceView bundledPosts={posts} />
         ) : route.view === 'archive' ? (
           <ArchiveView
             posts={posts}

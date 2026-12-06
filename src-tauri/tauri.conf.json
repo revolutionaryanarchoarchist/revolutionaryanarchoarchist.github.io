@@ -6,13 +6,14 @@
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:3000",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "beforeBuildCommand": "npm run build:desktop",
+    "frontendDist": "../dist-desktop"
   },
   "app": {
     "windows": [
       {
         "title": "Principia Notes",
+        "url": "desktop.html",
         "width": 1340,
         "height": 860,
         "minWidth": 880,

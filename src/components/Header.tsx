@@ -1,9 +1,8 @@
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
-import { isDesktopTauri } from '../lib/desktopFs';
 import { siteConfig } from '../siteConfig';
 
-export type RouteView = 'workspace' | 'home' | 'post' | 'archive' | 'compose' | 'edit' | 'about';
+export type RouteView = 'home' | 'post' | 'archive' | 'compose' | 'edit' | 'about';
 
 interface HeaderProps {
   currentView: RouteView;
@@ -12,22 +11,13 @@ interface HeaderProps {
 
 export function Header({ currentView, onNavigate }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isTauri = isDesktopTauri();
 
-  const navItems: { label: string; hash: string; view: RouteView }[] = isTauri
-    ? [
-        { label: 'Files', hash: '#/workspace', view: 'workspace' },
-        { label: 'Articles', hash: '#/articles', view: 'home' },
-        { label: 'Archive', hash: '#/archive', view: 'archive' },
-        { label: 'About', hash: '#/about', view: 'about' },
-      ]
-    : [
-        { label: 'Articles', hash: '#/', view: 'home' },
-        { label: 'Files', hash: '#/workspace', view: 'workspace' },
-        { label: 'Archive', hash: '#/archive', view: 'archive' },
-        { label: 'Compose', hash: '#/compose', view: 'compose' },
-        { label: 'About', hash: '#/about', view: 'about' },
-      ];
+  const navItems: { label: string; hash: string; view: RouteView }[] = [
+    { label: 'Articles', hash: '#/', view: 'home' },
+    { label: 'Archive', hash: '#/archive', view: 'archive' },
+    { label: 'Compose', hash: '#/compose', view: 'compose' },
+    { label: 'About', hash: '#/about', view: 'about' },
+  ];
 
   const handleLink = (hash: string) => {
     setMobileOpen(false);
@@ -49,7 +39,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           {siteConfig.title}
         </a>
 
-        {/* Zone 2: Single-line navigation links */}
+        {/* Zone 2: 4 single-line navigation links */}
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
             const isActive =
@@ -79,10 +69,10 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={() => handleLink(isTauri ? '#/workspace' : '#/compose')}
+            onClick={() => handleLink('#/compose')}
             className="hidden sm:inline-flex items-center justify-center rounded-md bg-[#1C1917] px-4 py-2 text-xs font-medium text-[#FBF9F5] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[#292524] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:bg-[#EAE6DF] dark:text-[#141311] dark:hover:bg-[#F5F2EB]"
           >
-            {isTauri ? 'File Workspace' : 'New Draft'}
+            New Draft
           </button>
 
           <button
