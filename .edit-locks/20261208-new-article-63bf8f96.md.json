@@ -1,0 +1,7 @@
+{
+  "algorithm": "pbkdf2-sha256",
+  "iterations": 100000,
+  "salt": "XHgx4nlbTmUsEd+6jAKP0g==",
+  "hash": "0Gynu8uNwaQznC8RS9++DjZ8qTjdYrSYJJCP8Jp+img=",
+  "updatedAt": "2026-12-08T03:18:38.847Z"
+}
