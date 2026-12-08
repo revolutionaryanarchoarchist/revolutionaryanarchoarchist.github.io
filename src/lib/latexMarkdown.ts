@@ -12,6 +12,8 @@ export interface PostMeta {
   abstract: string;
   keywords: string[];
   paperNumber?: string;
+  dir: 'ltr' | 'rtl';
+  lang: string;
 }
 
 export interface TocHeading {
@@ -90,6 +92,54 @@ function renderKatex(tex: string, displayMode: boolean): string {
   }
 }
 
+const PERSIAN_SCRIPT_RE = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const LATIN_LETTER_RE = /[A-Za-z]/g;
+
+function stripMathAndCodeForLangDetect(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`\n]+`/g, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\\\[[\s\S]*?\\\]/g, ' ')
+    .replace(/\\begin\{[^}]+\}[\s\S]*?\\end\{[^}]+\}/g, ' ')
+    .replace(/\$[^$\n]+\$/g, ' ')
+    .replace(/\\[A-Za-z]+/g, ' ');
+}
+
+function detectDirectionAndLang(
+  explicitDir: string | undefined,
+  explicitLang: string | undefined,
+  explicitRtl: string | undefined,
+  sampleText: string
+): { dir: 'ltr' | 'rtl'; lang: string } {
+  const cleanDir = explicitDir?.trim().toLowerCase();
+  const cleanLang = explicitLang?.trim().toLowerCase();
+  const cleanRtl = explicitRtl?.trim().toLowerCase();
+
+  if (cleanDir === 'rtl') {
+    return { dir: 'rtl', lang: cleanLang || 'fa' };
+  }
+  if (cleanDir === 'ltr') {
+    return { dir: 'ltr', lang: cleanLang || 'en' };
+  }
+  if (cleanRtl === 'true') {
+    return { dir: 'rtl', lang: cleanLang || 'fa' };
+  }
+  if (cleanLang && /^(fa|ar|ur|ps|ku)(-|$)/.test(cleanLang)) {
+    return { dir: 'rtl', lang: cleanLang };
+  }
+
+  const proseOnly = stripMathAndCodeForLangDetect(sampleText);
+  const persianCount = (proseOnly.match(PERSIAN_SCRIPT_RE) || []).length;
+  const latinCount = (proseOnly.match(LATIN_LETTER_RE) || []).length;
+
+  if (persianCount >= 10 && (persianCount >= latinCount || persianCount >= 40)) {
+    return { dir: 'rtl', lang: cleanLang || 'fa' };
+  }
+
+  return { dir: 'ltr', lang: cleanLang || 'en' };
+}
+
 export function parseFrontmatter(raw: string, fallbackSlug = 'draft'): { meta: PostMeta; body: string } {
   const normalized = raw.replace(/\r\n/g, '\n');
   const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -102,10 +152,13 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'draft'): { meta: P
     topic: undefined,
     abstract: '',
     keywords: [],
+    dir: 'ltr',
+    lang: 'en',
   };
 
   if (!match) {
-    return { meta: defaults, body: normalized };
+    const detected = detectDirectionAndLang(undefined, undefined, undefined, normalized);
+    return { meta: { ...defaults, ...detected }, body: normalized };
   }
 
   const yamlBlock = match[1];
@@ -135,18 +188,28 @@ export function parseFrontmatter(raw: string, fallbackSlug = 'draft'): { meta: P
     .filter(Boolean);
 
   const cleanTopic = parsed.topic?.trim();
+  const titleVal = parsed.title || defaults.title;
+  const abstractVal = parsed.abstract || '';
+  const detected = detectDirectionAndLang(
+    parsed.dir,
+    parsed.lang,
+    parsed.rtl,
+    `${titleVal} ${abstractVal} ${body}`
+  );
 
   return {
     meta: {
       slug: parsed.slug || fallbackSlug,
-      title: parsed.title || defaults.title,
+      title: titleVal,
       subtitle: parsed.subtitle || undefined,
       author: parsed.author || defaults.author,
       date: parsed.date || defaults.date,
       topic: cleanTopic ? cleanTopic : undefined,
-      abstract: parsed.abstract || '',
+      abstract: abstractVal,
       keywords,
       paperNumber: parsed.paperNumber || undefined,
+      dir: detected.dir,
+      lang: detected.lang,
     },
     body,
   };
@@ -296,16 +359,27 @@ export function compileLatexMarkdown(
   );
 
   // 4. Process LaTeX theorem-like fenced blocks (:::theorem [Title] ... :::)
+  const isPersian = meta.dir === 'rtl' && meta.lang.startsWith('fa');
   const envCounters: Record<string, number> = {};
-  const envLabels: Record<string, { label: string; italic: boolean }> = {
-    theorem: { label: 'Theorem', italic: true },
-    lemma: { label: 'Lemma', italic: true },
-    proposition: { label: 'Proposition', italic: true },
-    corollary: { label: 'Corollary', italic: true },
-    definition: { label: 'Definition', italic: false },
-    remark: { label: 'Remark', italic: false },
-    example: { label: 'Example', italic: false },
-  };
+  const envLabels: Record<string, { label: string; italic: boolean }> = isPersian
+    ? {
+        theorem: { label: 'قضیه', italic: false },
+        lemma: { label: 'لم', italic: false },
+        proposition: { label: 'گزاره', italic: false },
+        corollary: { label: 'نتیجه', italic: false },
+        definition: { label: 'تعریف', italic: false },
+        remark: { label: 'تذکر', italic: false },
+        example: { label: 'مثال', italic: false },
+      }
+    : {
+        theorem: { label: 'Theorem', italic: true },
+        lemma: { label: 'Lemma', italic: true },
+        proposition: { label: 'Proposition', italic: true },
+        corollary: { label: 'Corollary', italic: true },
+        definition: { label: 'Definition', italic: false },
+        remark: { label: 'Remark', italic: false },
+        example: { label: 'Example', italic: false },
+      };
 
   const envSlots: string[] = [];
   working = working.replace(
@@ -317,7 +391,13 @@ export function compileLatexMarkdown(
       const innerHtml = marked.parse(innerMd.trim(), { async: false }) as string;
 
       if (kind === 'proof') {
-        const proofLabel = cleanTitle ? `Proof (${cleanTitle}).` : 'Proof.';
+        const proofLabel = isPersian
+          ? cleanTitle
+            ? `اثبات (${cleanTitle}).`
+            : 'اثبات.'
+          : cleanTitle
+            ? `Proof (${cleanTitle}).`
+            : 'Proof.';
         envSlots.push(
           `<div class="latex-proof"><span class="latex-proof-label">${proofLabel}</span><div class="latex-proof-body">${innerHtml}</div><span class="latex-qed" title="Q.E.D.">∎</span></div>`
         );
@@ -435,7 +515,8 @@ export function compileLatexMarkdown(
         return `<li id="fn-${id}"><span class="font-sans text-xs text-stone-500 dark:text-stone-400 mr-1.5 tabular-nums">[${i + 1}]</span>${noteHtml} <a href="#fnref-${id}" class="footnote-backref font-sans text-xs ml-1" aria-label="Back to reference">↩</a></li>`;
       })
       .join('\n');
-    html += `\n<section class="latex-footnotes" aria-label="Footnotes"><h2>Notes &amp; References</h2><ol class="list-none !ml-0 !pl-0">${items}</ol></section>`;
+    const footnotesTitle = isPersian ? 'یادداشت‌ها و مراجع' : 'Notes &amp; References';
+    html += `\n<section class="latex-footnotes" aria-label="Footnotes"><h2>${footnotesTitle}</h2><ol class="list-none !ml-0 !pl-0">${items}</ol></section>`;
   }
 
   // 9. Resolve \eqref{label} and \ref{label} in prose

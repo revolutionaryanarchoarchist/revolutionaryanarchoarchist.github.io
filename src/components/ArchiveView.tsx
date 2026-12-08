@@ -102,19 +102,25 @@ export function ArchiveView({ posts, topics, onOpenPost }: ArchiveViewProps) {
                         {post.meta.date}
                       </time>
 
-                      <div>
+                      <div dir={post.meta.dir} lang={post.meta.lang}>
                         <a
                           href={`#/post/${post.meta.slug}`}
                           onClick={(e) => {
                             e.preventDefault();
                             onOpenPost(post.meta.slug);
                           }}
-                          className="font-latex-serif text-lg font-semibold text-[#1C1917] transition-colors hover:text-[#1E3A8A] dark:text-[#EAE6DF] dark:hover:text-[#93C5FD]"
+                          className={`${
+                            post.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif'
+                          } text-lg font-semibold text-[#1C1917] transition-colors hover:text-[#1E3A8A] dark:text-[#EAE6DF] dark:hover:text-[#93C5FD]`}
                         >
                           {post.meta.title}
                         </a>
                         {post.meta.subtitle && (
-                          <p className="font-latex-serif text-sm italic text-[#57534E] dark:text-[#A8A29E]">
+                          <p
+                            className={`${
+                              post.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif italic'
+                            } text-sm text-[#57534E] dark:text-[#A8A29E]`}
+                          >
                             {post.meta.subtitle}
                           </p>
                         )}

@@ -112,12 +112,13 @@ export function getAllTopics(posts: BlogPostEntry[] = getAllPosts()): string[] {
   return Array.from(set).sort((a, b) => a.localeCompare(b));
 }
 
-export function formatAcademicDate(isoDate: string): string {
+export function formatAcademicDate(isoDate: string, lang?: string): string {
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
   const [y, m, d] = parts;
   const date = new Date(Date.UTC(y, m - 1, d));
-  return date.toLocaleDateString('en-US', {
+  const locale = lang?.startsWith('fa') ? 'fa-IR' : 'en-US';
+  return date.toLocaleDateString(locale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

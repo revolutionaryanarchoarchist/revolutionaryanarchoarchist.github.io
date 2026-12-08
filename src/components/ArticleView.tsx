@@ -22,6 +22,7 @@ export function ArticleView({
 }: ArticleViewProps) {
   const [viewMode, setViewMode] = useState<'typeset' | 'source'>('typeset');
   const [copiedSource, setCopiedSource] = useState(false);
+  const isRtl = post.meta.dir === 'rtl';
 
   useEffect(() => {
     setViewMode('typeset');
@@ -79,7 +80,11 @@ export function ArticleView({
             <td className="print-layout-td">
               <div className="print-article-sheet">
                 {/* LaTeX Document Title Block */}
-                <header className="article-title-block mx-auto max-w-[68ch] border-b border-[#D6CEBE] pb-8 text-center dark:border-[#322E28] print:max-w-none print:border-b print:border-[#1c1917] print:pb-5">
+                <header
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  lang={post.meta.lang}
+                  className="article-title-block mx-auto max-w-[68ch] border-b border-[#D6CEBE] pb-8 text-center dark:border-[#322E28] print:max-w-none print:border-b print:border-[#1c1917] print:pb-5"
+                >
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[#57534E] dark:text-[#A8A29E] print:text-[#44403c]">
                     {post.isLocalDraft && (
                       <>
@@ -95,42 +100,60 @@ export function ArticleView({
                     )}
                     {post.meta.topic && (
                       <>
-                        <span>{post.meta.topic}</span>
+                        <span className={isRtl ? 'font-persian' : ''}>{post.meta.topic}</span>
                         <span aria-hidden="true">·</span>
                       </>
                     )}
-                    <time dateTime={post.meta.date}>{formatAcademicDate(post.meta.date)}</time>
+                    <time className={isRtl ? 'font-persian' : ''} dateTime={post.meta.date}>
+                      {formatAcademicDate(post.meta.date, post.meta.lang)}
+                    </time>
                   </div>
 
                   <h1
-                    className="font-latex-serif mt-4 text-[clamp(1.95rem,3.8vw,2.85rem)] font-semibold leading-[1.15] tracking-tight text-[#1C1917] dark:text-[#F5F2EB] print:mt-3 print:text-[21pt] print:leading-[1.18] print:text-black"
+                    className={`${isRtl ? 'font-persian' : 'font-latex-serif'} mt-4 text-[clamp(1.95rem,3.8vw,2.85rem)] font-semibold leading-[1.2] tracking-tight text-[#1C1917] dark:text-[#F5F2EB] print:mt-3 print:text-[21pt] print:leading-[1.25] print:text-black`}
                     style={{ textWrap: 'balance' }}
                   >
                     {post.meta.title}
                   </h1>
 
                   {post.meta.subtitle && (
-                    <p className="font-latex-serif mt-3 text-lg italic leading-snug text-[#57534E] dark:text-[#C7C1B6] print:mt-2 print:text-[12pt] print:text-[#333333]">
+                    <p
+                      className={`${isRtl ? 'font-persian' : 'font-latex-serif italic'} mt-3 text-lg leading-snug text-[#57534E] dark:text-[#C7C1B6] print:mt-2 print:text-[12pt] print:text-[#333333]`}
+                    >
                       {post.meta.subtitle}
                     </p>
                   )}
 
-                  <p className="font-latex-serif mt-5 text-base text-[#292524] dark:text-[#D6D3CD] print:mt-3.5 print:text-[11pt] print:text-black">
+                  <p
+                    className={`${isRtl ? 'font-persian' : 'font-latex-serif'} mt-5 text-base text-[#292524] dark:text-[#D6D3CD] print:mt-3.5 print:text-[11pt] print:text-black`}
+                  >
                     {post.meta.author}
                     <span className="no-print mx-2 text-[#A8A29E]" aria-hidden="true">
                       ·
                     </span>
-                    <span className="no-print text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                    <span className="no-print font-latex-sans text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                       {post.readingMinutes} min read · {post.equationCount} display equations
                     </span>
                   </p>
 
                   {/* Formal LaTeX Abstract */}
                   {post.meta.abstract && (
-                    <div className="mt-7 border-t border-[#E7E2D8] pt-5 text-left dark:border-[#2C2925] print:mt-4 print:border-[#d6cebe] print:pt-3.5">
-                      <p className="font-latex-serif text-[1.02rem] leading-relaxed text-[#292524] dark:text-[#D6D3CD] print:text-[10pt] print:leading-[1.5] print:text-black print:text-justify">
-                        <span className="font-semibold uppercase tracking-wider text-xs font-latex-sans mr-2 text-[#1C1917] dark:text-[#F5F2EB] print:text-black">
-                          Abstract.
+                    <div
+                      className={`mt-7 border-t border-[#E7E2D8] pt-5 ${
+                        isRtl ? 'text-right' : 'text-left'
+                      } dark:border-[#2C2925] print:mt-4 print:border-[#d6cebe] print:pt-3.5`}
+                    >
+                      <p
+                        className={`${isRtl ? 'font-persian leading-loose' : 'font-latex-serif leading-relaxed'} text-[1.02rem] text-[#292524] dark:text-[#D6D3CD] print:text-[10pt] print:leading-[1.6] print:text-black print:text-justify`}
+                      >
+                        <span
+                          className={`${
+                            isRtl
+                              ? 'font-persian ml-2 font-bold'
+                              : 'font-latex-sans mr-2 text-xs font-semibold uppercase tracking-wider'
+                          } text-[#1C1917] dark:text-[#F5F2EB] print:text-black`}
+                        >
+                          {isRtl ? 'چکیده:' : 'Abstract.'}
                         </span>
                         {post.meta.abstract}
                       </p>
@@ -138,7 +161,7 @@ export function ArticleView({
                   )}
 
         {/* Document Toolbar (Below Abstract, never in top bar) */}
-        <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E2D8] pt-4 text-left dark:border-[#2C2925]">
+        <div dir="ltr" className="no-print mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E2D8] pt-4 text-left dark:border-[#2C2925]">
           <div className="flex items-center gap-1 rounded-md bg-[#F2EDE3] p-1 dark:bg-[#1E1C18]">
             <button
               type="button"
@@ -224,9 +247,12 @@ export function ArticleView({
         <div className="mx-auto w-full max-w-[68ch] lg:mx-0 print:max-w-none">
           {/* Mobile Collapsible Table of Contents */}
           {viewMode === 'typeset' && post.toc.length > 0 && (
-            <details className="no-print mb-8 rounded-md border border-[#E2DCCF] bg-[#F7F4EE] px-4 py-3 lg:hidden dark:border-[#2E2A24] dark:bg-[#191714]">
+            <details
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="no-print mb-8 rounded-md border border-[#E2DCCF] bg-[#F7F4EE] px-4 py-3 lg:hidden dark:border-[#2E2A24] dark:bg-[#191714]"
+            >
               <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#C7C1B6]">
-                Section Contents ({post.toc.length})
+                {isRtl ? `فهرست مطالب (${post.toc.length})` : `Section Contents (${post.toc.length})`}
               </summary>
               <nav aria-label="Article sections" className="mt-3 space-y-1.5 border-t border-[#E7E2D8] pt-2.5 dark:border-[#2C2925]">
                 {post.toc.map((heading) => (
@@ -234,8 +260,10 @@ export function ArticleView({
                     key={heading.id}
                     type="button"
                     onClick={() => scrollToSection(heading.id)}
-                    className={`block w-full text-left font-latex-serif text-sm text-[#292524] hover:text-[#1E3A8A] dark:text-[#D6D3CD] dark:hover:text-[#93C5FD] ${
-                      heading.level === 3 ? 'pl-4 text-xs' : ''
+                    className={`block w-full ${
+                      isRtl ? 'text-right font-persian' : 'text-left font-latex-serif'
+                    } text-sm text-[#292524] hover:text-[#1E3A8A] dark:text-[#D6D3CD] dark:hover:text-[#93C5FD] ${
+                      heading.level === 3 ? (isRtl ? 'pr-4 text-xs' : 'pl-4 text-xs') : ''
                     }`}
                   >
                     <span dangerouslySetInnerHTML={{ __html: heading.html }} />
@@ -246,7 +274,7 @@ export function ArticleView({
           )}
 
           {viewMode === 'typeset' ? (
-            <MathContent html={post.html} dropCap />
+            <MathContent html={post.html} dropCap dir={isRtl ? 'rtl' : 'ltr'} lang={post.meta.lang} />
           ) : (
             <div className="rounded-md border border-[#E2DCCF] bg-[#F4F0E8] p-4 sm:p-6 dark:border-[#2E2A24] dark:bg-[#1A1815]">
               <div className="mb-3 flex items-center justify-between border-b border-[#E2DCCF] pb-2 dark:border-[#2E2A24]">
@@ -255,7 +283,13 @@ export function ArticleView({
                 </span>
                 <span className="text-xs text-[#57534E] dark:text-[#A8A29E]">Markdown + LaTeX</span>
               </div>
-              <pre className="overflow-x-auto font-latex-mono text-xs leading-relaxed text-[#1C1917] whitespace-pre-wrap break-words dark:text-[#E7E3DC]">
+              <pre
+                dir={isRtl ? 'rtl' : 'ltr'}
+                style={{ unicodeBidi: 'plaintext' }}
+                className={`overflow-x-auto ${
+                  isRtl ? 'font-persian-editor' : 'font-latex-mono'
+                } text-xs leading-relaxed text-[#1C1917] whitespace-pre-wrap break-words dark:text-[#E7E3DC]`}
+              >
                 {post.rawSource}
               </pre>
             </div>
@@ -311,12 +345,12 @@ export function ArticleView({
         </div>
 
         {/* Desktop Sticky Marginalia & Contents Rail */}
-        <aside className="no-print hidden lg:block">
+        <aside dir={isRtl ? 'rtl' : 'ltr'} className="no-print hidden lg:block">
           <div className="sticky top-24 space-y-8 border-t border-[#E7E2D8] pt-4 dark:border-[#2C2925]">
             {post.toc.length > 0 && (
               <div>
                 <h2 className="text-xs font-semibold uppercase tracking-widest text-[#57534E] dark:text-[#A8A29E]">
-                  Contents
+                  {isRtl ? 'فهرست مطالب' : 'Contents'}
                 </h2>
                 <nav aria-label="Section contents" className="mt-3 space-y-2">
                   {post.toc.map((heading) => (
@@ -324,8 +358,10 @@ export function ArticleView({
                       key={heading.id}
                       type="button"
                       onClick={() => scrollToSection(heading.id)}
-                      className={`block w-full text-left font-latex-serif text-sm leading-snug text-[#44403C] transition-colors hover:text-[#1E3A8A] dark:text-[#C7C1B6] dark:hover:text-[#93C5FD] ${
-                        heading.level === 3 ? 'pl-3 text-xs' : ''
+                      className={`block w-full ${
+                        isRtl ? 'text-right font-persian' : 'text-left font-latex-serif'
+                      } text-sm leading-snug text-[#44403C] transition-colors hover:text-[#1E3A8A] dark:text-[#C7C1B6] dark:hover:text-[#93C5FD] ${
+                        heading.level === 3 ? (isRtl ? 'pr-3 text-xs' : 'pl-3 text-xs') : ''
                       }`}
                     >
                       <span dangerouslySetInnerHTML={{ __html: heading.html }} />
@@ -338,9 +374,13 @@ export function ArticleView({
             {post.meta.keywords.length > 0 && (
               <div className="border-t border-[#E7E2D8] pt-4 dark:border-[#2C2925]">
                 <h2 className="text-xs font-semibold uppercase tracking-widest text-[#57534E] dark:text-[#A8A29E]">
-                  Subjects
+                  {isRtl ? 'کلیدواژه‌ها' : 'Subjects'}
                 </h2>
-                <p className="font-latex-serif mt-2 text-sm leading-relaxed text-[#44403C] dark:text-[#C7C1B6]">
+                <p
+                  className={`${
+                    isRtl ? 'font-persian' : 'font-latex-serif'
+                  } mt-2 text-sm leading-relaxed text-[#44403C] dark:text-[#C7C1B6]`}
+                >
                   {post.meta.keywords.join(' · ')}
                 </p>
               </div>

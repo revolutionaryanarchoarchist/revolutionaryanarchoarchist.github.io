@@ -136,25 +136,37 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
 
       {/* Tier 1: Lead Monograph */}
       {leadPost && (
-        <article className="mt-10 rounded-md border border-[#E2DCCF] bg-[#F7F4EE]/70 p-6 sm:p-9 dark:border-[#2E2A24] dark:bg-[#191714]">
+        <article
+          dir={leadPost.meta.dir}
+          lang={leadPost.meta.lang}
+          className="mt-10 rounded-md border border-[#E2DCCF] bg-[#F7F4EE]/70 p-6 sm:p-9 dark:border-[#2E2A24] dark:bg-[#191714]"
+        >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
             <span>{leadPost.isLocalDraft ? 'Local Draft' : 'Featured Monograph'}</span>
             {leadPost.meta.topic && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{leadPost.meta.topic}</span>
+                <span className={leadPost.meta.dir === 'rtl' ? 'font-persian' : ''}>
+                  {leadPost.meta.topic}
+                </span>
               </>
             )}
             <span aria-hidden="true">·</span>
-            <span>{leadPost.meta.author}</span>
+            <span className={leadPost.meta.dir === 'rtl' ? 'font-persian' : ''}>
+              {leadPost.meta.author}
+            </span>
             <span aria-hidden="true">·</span>
-            <time dateTime={leadPost.meta.date}>{formatAcademicDate(leadPost.meta.date)}</time>
+            <time className={leadPost.meta.dir === 'rtl' ? 'font-persian' : ''} dateTime={leadPost.meta.date}>
+              {formatAcademicDate(leadPost.meta.date, leadPost.meta.lang)}
+            </time>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{leadPost.readingMinutes} min read</span>
           </div>
 
           <h2
-            className="font-latex-serif mt-3 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-tight text-[#1C1917] dark:text-[#F5F2EB]"
+            className={`${
+              leadPost.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif'
+            } mt-3 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-tight text-[#1C1917] dark:text-[#F5F2EB]`}
             style={{ textWrap: 'balance' }}
           >
             <a
@@ -170,13 +182,21 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
           </h2>
 
           {leadPost.meta.subtitle && (
-            <p className="font-latex-serif mt-2 text-lg italic text-[#57534E] dark:text-[#C7C1B6]">
+            <p
+              className={`${
+                leadPost.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif italic'
+              } mt-2 text-lg text-[#57534E] dark:text-[#C7C1B6]`}
+            >
               {leadPost.meta.subtitle}
             </p>
           )}
 
           {leadPost.meta.abstract && (
-            <p className="font-latex-serif mt-4 max-w-[68ch] text-[1.0625rem] leading-relaxed text-[#292524] dark:text-[#D6D3CD]">
+            <p
+              className={`${
+                leadPost.meta.dir === 'rtl' ? 'font-persian leading-loose' : 'font-latex-serif leading-relaxed'
+              } mt-4 max-w-[68ch] text-[1.0625rem] text-[#292524] dark:text-[#D6D3CD]`}
+            >
               {leadPost.meta.abstract}
             </p>
           )}
@@ -254,7 +274,7 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
                       {displayIndex}.
                     </span>
 
-                    <div>
+                    <div dir={post.meta.dir} lang={post.meta.lang}>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
                         {post.isLocalDraft && (
                           <>
@@ -266,20 +286,30 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
                         )}
                         {post.meta.topic && (
                           <>
-                            <span>{post.meta.topic}</span>
+                            <span className={post.meta.dir === 'rtl' ? 'font-persian' : ''}>
+                              {post.meta.topic}
+                            </span>
                             <span aria-hidden="true">·</span>
                           </>
                         )}
-                        <span>{post.meta.author}</span>
+                        <span className={post.meta.dir === 'rtl' ? 'font-persian' : ''}>
+                          {post.meta.author}
+                        </span>
                         <span aria-hidden="true">·</span>
-                        <time dateTime={post.meta.date}>{formatAcademicDate(post.meta.date)}</time>
+                        <time className={post.meta.dir === 'rtl' ? 'font-persian' : ''} dateTime={post.meta.date}>
+                          {formatAcademicDate(post.meta.date, post.meta.lang)}
+                        </time>
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">{post.readingMinutes} min read</span>
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">{post.equationCount} equations</span>
                       </div>
 
-                      <h3 className="font-latex-serif mt-1.5 text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F5F2EB]">
+                      <h3
+                        className={`${
+                          post.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif'
+                        } mt-1.5 text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F5F2EB]`}
+                      >
                         <a
                           href={`#/post/${post.meta.slug}`}
                           onClick={(e) => {
@@ -293,13 +323,21 @@ export function HomeView({ posts, topics, onOpenPost }: HomeViewProps) {
                       </h3>
 
                       {post.meta.subtitle && (
-                        <p className="font-latex-serif mt-1 text-base italic text-[#57534E] dark:text-[#C7C1B6]">
+                        <p
+                          className={`${
+                            post.meta.dir === 'rtl' ? 'font-persian' : 'font-latex-serif italic'
+                          } mt-1 text-base text-[#57534E] dark:text-[#C7C1B6]`}
+                        >
                           {post.meta.subtitle}
                         </p>
                       )}
 
                       {post.meta.abstract && (
-                        <p className="font-latex-serif mt-2.5 max-w-[68ch] text-base leading-relaxed text-[#44403C] dark:text-[#C7C1B6]">
+                        <p
+                          className={`${
+                            post.meta.dir === 'rtl' ? 'font-persian leading-loose' : 'font-latex-serif leading-relaxed'
+                          } mt-2.5 max-w-[68ch] text-base text-[#44403C] dark:text-[#C7C1B6]`}
+                        >
                           {post.meta.abstract}
                         </p>
                       )}

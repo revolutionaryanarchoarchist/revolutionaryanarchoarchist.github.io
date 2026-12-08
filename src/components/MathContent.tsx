@@ -3,10 +3,18 @@ import { useEffect, useRef } from 'react';
 interface MathContentProps {
   html: string;
   dropCap?: boolean;
+  dir?: 'ltr' | 'rtl';
+  lang?: string;
   className?: string;
 }
 
-export function MathContent({ html, dropCap = true, className = '' }: MathContentProps) {
+export function MathContent({
+  html,
+  dropCap = true,
+  dir = 'ltr',
+  lang,
+  className = '',
+}: MathContentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,7 +65,9 @@ export function MathContent({ html, dropCap = true, className = '' }: MathConten
   return (
     <div
       ref={containerRef}
-      className={`latex-prose ${dropCap ? 'drop-cap' : ''} ${className}`}
+      dir={dir}
+      lang={lang}
+      className={`latex-prose ${dropCap && dir !== 'rtl' ? 'drop-cap' : ''} ${dir === 'rtl' ? 'font-persian' : ''} ${className}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

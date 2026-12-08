@@ -3,11 +3,44 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Yas";
+  src: url("./assets/fonts/yas/Yas.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Yas";
+  src: url("./assets/fonts/yas/Yas-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Yas";
+  src: url("./assets/fonts/yas/Yas-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Yas";
+  src: url("./assets/fonts/yas/Yas-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --font-serif: "Crimson Pro", Georgia, "Times New Roman", serif;
-    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-serif: "Crimson Pro", "Yas", Georgia, "Times New Roman", serif;
+    --font-sans: "Plus Jakarta Sans", "Yas", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", "Yas", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-persian: "Yas", "XB Yas", "B Yas", Tahoma, serif;
   }
 
   html {
@@ -32,6 +65,14 @@
 
 .font-latex-mono {
   font-family: var(--font-mono);
+}
+
+.font-persian {
+  font-family: var(--font-persian);
+}
+
+.font-persian-editor {
+  font-family: "Yas", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* LaTeX Document Prose Styling */
@@ -518,6 +559,118 @@
   scroll-margin-top: 5.5rem;
 }
 
+/* Persian & RTL Document Typesetting (Yas Font + Isolated LTR Math) */
+.katex,
+.katex-display,
+.eq-math {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] .latex-prose,
+.latex-prose[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-persian);
+  line-height: 1.85;
+}
+
+[dir="rtl"] .latex-prose > p,
+.latex-prose[dir="rtl"] > p {
+  text-align: justify;
+  hyphens: none;
+}
+
+[dir="rtl"] .latex-prose.drop-cap > p:first-of-type::first-letter,
+.latex-prose[dir="rtl"].drop-cap > p:first-of-type::first-letter {
+  float: none;
+  font-size: inherit;
+  line-height: inherit;
+  padding: 0;
+  font-weight: inherit;
+}
+
+[dir="rtl"] .latex-prose h2,
+[dir="rtl"] .latex-prose h3,
+[dir="rtl"] .latex-prose h4,
+.latex-prose[dir="rtl"] h2,
+.latex-prose[dir="rtl"] h3,
+.latex-prose[dir="rtl"] h4 {
+  font-family: var(--font-persian);
+}
+
+[dir="rtl"] .latex-prose ul,
+[dir="rtl"] .latex-prose ol,
+.latex-prose[dir="rtl"] ul,
+.latex-prose[dir="rtl"] ol {
+  margin: 1rem 1.5rem 1.25rem 0;
+  padding-left: 0;
+  padding-right: 0.5rem;
+}
+
+[dir="rtl"] .latex-prose li,
+.latex-prose[dir="rtl"] li {
+  padding-left: 0;
+  padding-right: 0.25rem;
+}
+
+[dir="rtl"] .latex-prose th,
+[dir="rtl"] .latex-prose td,
+.latex-prose[dir="rtl"] th,
+.latex-prose[dir="rtl"] td {
+  text-align: right;
+}
+
+[dir="rtl"] .latex-prose pre,
+[dir="rtl"] .latex-prose :not(pre) > code,
+.latex-prose[dir="rtl"] pre,
+.latex-prose[dir="rtl"] :not(pre) > code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+[dir="rtl"] .eq-copy-btn,
+.latex-prose[dir="rtl"] .eq-copy-btn {
+  left: 0.25rem;
+  right: auto;
+}
+
+[dir="rtl"] .latex-env-header,
+.latex-prose[dir="rtl"] .latex-env-header {
+  margin-right: 0;
+  margin-left: 0.35rem;
+}
+
+[dir="rtl"] .latex-proof-label,
+.latex-prose[dir="rtl"] .latex-proof-label {
+  margin-right: 0;
+  margin-left: 0.45rem;
+}
+
+[dir="rtl"] .latex-qed,
+.latex-prose[dir="rtl"] .latex-qed {
+  float: left;
+  margin-left: 0;
+  margin-right: 0.5rem;
+}
+
+[dir="rtl"] .latex-figure figcaption,
+.latex-prose[dir="rtl"] .latex-figure figcaption {
+  text-align: right;
+}
+
+[dir="rtl"] .footnote-ref,
+.latex-prose[dir="rtl"] .footnote-ref {
+  margin-left: 0;
+  margin-right: 1px;
+}
+
+[dir="rtl"] .latex-footnotes ol,
+.latex-prose[dir="rtl"] .latex-footnotes ol {
+  margin: 0 1.25rem 0 0;
+}
+
 /* Screen defaults for print pagination wrapper */
 .print-layout-table,
 .print-layout-tbody,
@@ -641,6 +794,18 @@
     hyphens: auto;
     orphans: 3;
     widows: 3;
+  }
+
+  [dir="rtl"] .latex-prose,
+  .latex-prose[dir="rtl"],
+  [dir="rtl"] .dark .latex-prose {
+    font-family: var(--font-persian) !important;
+    line-height: 1.72;
+  }
+
+  [dir="rtl"] .latex-prose > p,
+  .latex-prose[dir="rtl"] > p {
+    hyphens: none;
   }
 
   .latex-prose.drop-cap > p:first-of-type::first-letter,

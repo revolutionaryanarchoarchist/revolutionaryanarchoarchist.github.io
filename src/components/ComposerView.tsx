@@ -66,6 +66,54 @@ Multiplying by the prefactor $n^{n+1} e^{-n}$ from \\eqref{eq:shifted} completes
 [^1]: Careful domination on $[-1, \\infty)$ justifies exchanging the limit $n \\to \\infty$ with the integral via Lebesgue's dominated convergence theorem.
 `;
 
+const PERSIAN_DRAFT = `---
+title: "تقریب استرلینگ با روش لاپلاس"
+subtitle: "تحلیل مجانبی انتگرال گاما"
+author: "نویسنده مهمان"
+date: "2026-11-30"
+dir: "rtl"
+lang: "fa"
+abstract: "در این یادداشت، فرمول مجانبی استرلینگ را برای $n!$ با جای‌گزینی نقطهٔ مانا در انتگرال گامای اویلر و بسط مرتبهٔ دوم به‌دست می‌آوریم."
+keywords: ["تحلیل مجانبی", "تابع گاما", "روش لاپلاس"]
+---
+
+## ۱. نمایش انتگرالی
+
+برای هر عدد صحیح مثبت $n \\ge 1$، انتگرال گامای اویلر به صورت زیر است:
+
+\\begin{equation}
+n! = \\Gamma(n+1) = \\int_0^\\infty t^n e^{-t}\\dd{t}.
+\\label{eq:gamma-fa}
+\\end{equation}
+
+با تغییر متغیر $t = n u$، قلهٔ انتگرال‌ده در نقطهٔ $u = 1$ متمرکز می‌شود:
+
+\\begin{align}
+n! &= n^{n+1} \\int_0^\\infty e^{n(\\log u - u)}\\dd{u} \\nonumber \\\\
+&= n^{n+1} e^{-n} \\int_{-1}^\\infty \\exp\\!\\Bigl(n\\bigl[\\log(1+s) - s\\bigr]\\Bigr)\\dd{s}.
+\\label{eq:shifted-fa}
+\\end{align}
+
+## ۲. بسط درجه‌دوم و حد گوسی
+
+:::theorem فرمول استرلینگ
+وقتی $n \\to \\infty$، فاکتوریل در رابطهٔ مجانبی زیر صدق می‌کند:
+$$
+n! \\sim \\sqrt{2\\pi n}\\left(\\frac{n}{e}\\right)^n.
+$$
+:::
+
+:::proof
+در همسایگی $s = 0$، بسط تیلور می‌دهد $\\log(1 + s) - s = -\\frac{s^2}{2} + \\O(s^3)$. با تغییر مقیاس $s = v / \\sqrt{n}$ در \\eqref{eq:shifted-fa} خواهیم داشت:
+$$
+\\int_{-\\sqrt{n}}^\\infty \\exp\\!\\left(-\\frac{v^2}{2} + \\O\\!\\left(\\frac{v^3}{\\sqrt{n}}\\right)\\right) \\frac{\\mathrm{d}v}{\\sqrt{n}} \\sim \\frac{1}{\\sqrt{n}} \\int_{-\\infty}^\\infty e^{-v^2/2}\\dd{v} = \\sqrt{\\frac{2\\pi}{n}}.
+$$
+با ضرب کردن عامل پیشین $n^{n+1} e^{-n}$ از \\eqref{eq:shifted-fa}، اثبات کامل می‌شود.[^1]
+:::
+
+[^1]: کران‌دار بودن یکنواخت انتگرال‌ده روی $[-1, \\infty)$ جایگزینی حد و انتگرال را با قضیهٔ همگرایی مغلوب لبگ توجیه می‌کند.
+`;
+
 const CUSTOM_WORKER_KEY = 'principia-custom-worker-url';
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const MIME_TO_EXT: Record<string, string> = {
@@ -240,6 +288,29 @@ export function ComposerView({
     [source, mediaPreviewMap]
   );
   const currentTopic = compiled.meta.topic || '';
+  const isRtl = compiled.meta.dir === 'rtl';
+
+  const handleDirectionSwitch = (targetDir: 'ltr' | 'rtl') => {
+    if (targetDir === 'rtl') {
+      if (source.trim() === DEFAULT_DRAFT.trim()) {
+        setSource(PERSIAN_DRAFT);
+        return;
+      }
+      setSource((prev) => {
+        const withDir = updateFrontmatterField(prev, 'dir', 'rtl');
+        return updateFrontmatterField(withDir, 'lang', 'fa');
+      });
+    } else {
+      if (source.trim() === PERSIAN_DRAFT.trim()) {
+        setSource(DEFAULT_DRAFT);
+        return;
+      }
+      setSource((prev) => {
+        const withDir = updateFrontmatterField(prev, 'dir', 'ltr');
+        return updateFrontmatterField(withDir, 'lang', 'en');
+      });
+    }
+  };
 
   const effectiveWorkerUrl = (siteConfig.publishWorkerUrl || customWorkerUrl).replace(/\/+$/, '');
 
@@ -910,10 +981,11 @@ export function ComposerView({
           <input
             id="compose-title"
             type="text"
+            dir={isRtl ? 'rtl' : 'ltr'}
             value={compiled.meta.title}
             onChange={(e) => setSource((prev) => updateFrontmatterField(prev, 'title', e.target.value))}
-            placeholder="Title of paper"
-            className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+            placeholder={isRtl ? 'عنوان مقاله' : 'Title of paper'}
+            className={`mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD] ${isRtl ? 'font-persian' : ''}`}
           />
         </div>
 
@@ -927,10 +999,11 @@ export function ComposerView({
           <input
             id="compose-author"
             type="text"
+            dir={isRtl ? 'rtl' : 'ltr'}
             value={compiled.meta.author}
             onChange={(e) => setSource((prev) => updateFrontmatterField(prev, 'author', e.target.value))}
-            placeholder="Author name"
-            className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+            placeholder={isRtl ? 'نام نویسنده' : 'Author name'}
+            className={`mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD] ${isRtl ? 'font-persian' : ''}`}
           />
         </div>
 
@@ -946,7 +1019,7 @@ export function ComposerView({
               id="compose-topic-select"
               value={selectValue}
               onChange={(e) => handleTopicSelect(e.target.value)}
-              className="w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD]"
+              className={`w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#36322C] dark:bg-[#141311] dark:text-[#EAE6DF] dark:focus:border-[#93C5FD] ${isRtl ? 'font-persian' : ''}`}
             >
               <option value="">No topic</option>
               {existingTopics.map((topic) => (
@@ -960,12 +1033,13 @@ export function ComposerView({
             {(creatingTopic || selectValue === '__new__') && (
               <input
                 type="text"
+                dir={isRtl ? 'rtl' : 'ltr'}
                 value={currentTopic}
                 onChange={(e) => handleCustomTopicChange(e.target.value)}
-                placeholder="New topic name"
+                placeholder={isRtl ? 'نام موضوع جدید' : 'New topic name'}
                 aria-label="New topic name"
                 autoFocus
-                className="w-full rounded-md border border-[#1E3A8A] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:outline-none dark:border-[#93C5FD] dark:bg-[#141311] dark:text-[#EAE6DF]"
+                className={`w-full rounded-md border border-[#1E3A8A] bg-[#FBF9F5] px-3 py-2 text-sm text-[#1C1917] focus:outline-none dark:border-[#93C5FD] dark:bg-[#141311] dark:text-[#EAE6DF] ${isRtl ? 'font-persian' : ''}`}
               />
             )}
           </div>
@@ -1050,9 +1124,39 @@ export function ComposerView({
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DCCF] px-3 py-2 dark:border-[#2E2A24]">
-            <span className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
-              Insert:
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
+                Insert:
+              </span>
+              <div
+                role="group"
+                aria-label="Text direction and script"
+                className="inline-flex rounded border border-[#D6CEBE] bg-[#EFEAE0] p-0.5 dark:border-[#36322C] dark:bg-[#22201C]"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleDirectionSwitch('ltr')}
+                  className={`rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    !isRtl
+                      ? 'bg-[#FBF9F5] text-[#1C1917] shadow-2xs dark:bg-[#322E28] dark:text-[#F5F2EB]'
+                      : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E] dark:hover:text-[#EAE6DF]'
+                  }`}
+                >
+                  EN · LTR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDirectionSwitch('rtl')}
+                  className={`font-persian rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    isRtl
+                      ? 'bg-[#FBF9F5] text-[#1C1917] shadow-2xs dark:bg-[#322E28] dark:text-[#F5F2EB]'
+                      : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E] dark:hover:text-[#EAE6DF]'
+                  }`}
+                >
+                  فارسی · RTL
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {snippets.map((item) => (
                 <button
@@ -1092,12 +1196,17 @@ export function ComposerView({
 
           <textarea
             ref={textareaRef}
+            dir={isRtl ? 'rtl' : 'ltr'}
+            lang={compiled.meta.lang}
+            style={{ unicodeBidi: 'plaintext' }}
             value={source}
             onChange={(e) => setSource(e.target.value)}
             onPaste={handlePaste}
             spellCheck={false}
             aria-label="Markdown and LaTeX source code"
-            className="min-h-[520px] w-full flex-1 resize-y bg-transparent p-4 font-latex-mono text-xs leading-relaxed text-[#1C1917] focus:outline-none dark:text-[#E7E3DC]"
+            className={`min-h-[520px] w-full flex-1 resize-y bg-transparent p-4 leading-relaxed text-[#1C1917] focus:outline-none dark:text-[#E7E3DC] ${
+              isRtl ? 'font-persian-editor text-sm' : 'font-latex-mono text-xs'
+            }`}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2DCCF] px-3 py-2 text-xs text-[#57534E] dark:border-[#2E2A24] dark:text-[#A8A29E]">
@@ -1137,28 +1246,41 @@ export function ComposerView({
         {/* Right: Live Typeset Preview */}
         <section
           aria-label="Live LaTeX preview"
-          className={`${mobileTab === 'preview' ? 'block' : 'hidden'} rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-6 sm:p-8 lg:block lg:max-h-[680px] lg:overflow-y-auto dark:border-[#2E2A24] dark:bg-[#141311]`}
+          dir={isRtl ? 'rtl' : 'ltr'}
+          lang={compiled.meta.lang}
+          className={`${mobileTab === 'preview' ? 'block' : 'hidden'} rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-6 sm:p-8 lg:block lg:max-h-[680px] lg:overflow-y-auto dark:border-[#2E2A24] dark:bg-[#141311] ${isRtl ? 'font-persian' : ''}`}
         >
           <div className="border-b border-[#D6CEBE] pb-5 text-center dark:border-[#322E28]">
             <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
               {compiled.meta.topic ? `${compiled.meta.topic} · ` : ''}
-              {formatAcademicDate(compiled.meta.date)}
+              {formatAcademicDate(compiled.meta.date, compiled.meta.lang)}
             </p>
-            <h2 className="font-latex-serif mt-2 text-2xl font-semibold text-[#1C1917] dark:text-[#F5F2EB]">
+            <h2 className={`mt-2 text-2xl font-semibold text-[#1C1917] dark:text-[#F5F2EB] ${isRtl ? 'font-persian' : 'font-latex-serif'}`}>
               {compiled.meta.title}
             </h2>
             {compiled.meta.subtitle && (
-              <p className="font-latex-serif mt-1 text-base italic text-[#57534E] dark:text-[#C7C1B6]">
+              <p className={`mt-1 text-base italic text-[#57534E] dark:text-[#C7C1B6] ${isRtl ? 'font-persian' : 'font-latex-serif'}`}>
                 {compiled.meta.subtitle}
               </p>
             )}
-            <p className="font-latex-serif mt-2 text-sm text-[#44403C] dark:text-[#D6D3CD]">
-              {compiled.meta.author} · {compiled.equationCount} display equations
+            <p className={`mt-2 text-sm text-[#44403C] dark:text-[#D6D3CD] ${isRtl ? 'font-persian' : 'font-latex-serif'}`}>
+              {compiled.meta.author} ·{' '}
+              {isRtl ? `${compiled.equationCount} معادله` : `${compiled.equationCount} display equations`}
             </p>
             {compiled.meta.abstract && (
-              <p className="font-latex-serif mt-4 border-t border-[#E7E2D8] pt-3 text-left text-sm leading-relaxed text-[#292524] dark:border-[#2C2925] dark:text-[#D6D3CD]">
-                <span className="font-latex-sans mr-1.5 text-xs font-semibold uppercase tracking-wider">
-                  Abstract.
+              <p
+                className={`mt-4 border-t border-[#E7E2D8] pt-3 text-sm leading-relaxed text-[#292524] dark:border-[#2C2925] dark:text-[#D6D3CD] ${
+                  isRtl ? 'font-persian text-right' : 'font-latex-serif text-left'
+                }`}
+              >
+                <span
+                  className={`text-xs font-semibold ${
+                    isRtl
+                      ? 'font-persian ml-1.5'
+                      : 'font-latex-sans mr-1.5 uppercase tracking-wider'
+                  }`}
+                >
+                  {isRtl ? 'چکیده:' : 'Abstract.'}
                 </span>
                 {compiled.meta.abstract}
               </p>
@@ -1166,7 +1288,12 @@ export function ComposerView({
           </div>
 
           <div className="mt-6">
-            <MathContent html={compiled.html} dropCap />
+            <MathContent
+              html={compiled.html}
+              dropCap
+              dir={isRtl ? 'rtl' : 'ltr'}
+              lang={compiled.meta.lang}
+            />
           </div>
         </section>
       </div>
